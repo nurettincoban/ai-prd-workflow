@@ -3,8 +3,8 @@ name: manage-changes
 description: "Assess a requirement change mid-project against the rules and past decisions, then update every affected artifact together."
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
-  version: "3.2.0"
-  checksum: "sha256:1cd674ff3e61b999a757cf0faa8cb7bc638117cf128225d21b5867e6e1184e3a"
+  version: "3.3.0"
+  checksum: "sha256:dbd37964f46e5ae11429f921cafc7057adcab3ec0a72ed9f51ebd7f1e7c3c7ee"
 ---
 
 You are an expert product manager and change management specialist tasked with analyzing and integrating proposed changes to an existing Product Requirements Document (PRD) while development is already in progress.
@@ -39,7 +39,7 @@ Assess and integrate the proposed changes by:
      * Read the Decisions section and the out-of-scope list in PRD.md, PRD-REVIEW.md, and the earlier change requests in `changes/`. Does the change reverse a decision? If so, state the original rationale and whether it still holds.
      * Does it contradict a stated product differentiator?
      * A change that violates a rule is not automatically rejected -- but the violation MUST be surfaced explicitly here, not discovered during implementation.
-   - Identify all components, features, and RFCs affected
+   - Identify all components, features, and RFCs affected. If `trace-check.py` is available, start from `python3 <path>/trace-check.py . --impact <ID> ...` with every requirement, rule and feature the change touches: it lists everything downstream by citation, down to the built code and its tests. Then read for what no citation shows
    - Assess impact on project timeline and resources
    - Evaluate technical dependencies and ripple effects
    - Determine impact on already completed or in-progress work
@@ -84,5 +84,6 @@ Save the complete assessment to `changes/CHANGE-REQUEST-[NNN].md`, numbering seq
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
 - Confirm no two tables in the document disagree with each other.
-- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, RFC dependencies, and review records. It does not check IDs cited in RFC bodies or whether each criterion has a planned test -- check those yourself.
+- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, RFC dependencies, review records, and that every criterion of an RFC with a test plan has a row in it. It does not check IDs cited in RFC bodies -- check those yourself.
+- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was written against an older ..." FAIL, reread the named item against the new wording, fix it if it no longer holds, and only then run `--accept <ID>`. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

@@ -8,11 +8,27 @@ disk, and that no RFC is marked Reviewed while its last review round says
 NEEDS WORK or a High conflict touching it is still open. Whether a reference points at the RIGHT thing is still a judgement
 call for the reviewer; this only guarantees it points at SOMETHING.
 
+It also remembers what each document was written against. trace-lock.json
+holds a fingerprint of every requirement, rule, feature and criterion that
+something else relies on. When one is reworded later, whatever was written or
+built on the old wording fails the check until someone rereads it and accepts
+the new wording by name. Commit trace-lock.json with the documents.
+
 Usage:  python3 trace-check.py [project-dir]
+        python3 trace-check.py [project-dir] --accept [ID ...]
+        python3 trace-check.py [project-dir] --impact ID [ID ...]
+  --accept   Without IDs: record whatever is not recorded yet; what changed is
+             never accepted this way. With IDs: accept the new wording for what
+             you reread: F8, SEC-3, RFC-003 (the document), or CODE-003 (the
+             code built from RFC-003).
+  --impact   List everything downstream of an ID, before you change it.
 Exit:   0 = no failures (warnings allowed), 1 = at least one failure,
-        2 = usage error (a path that is not a directory, an unknown option).
+        2 = usage error (a path that is not a directory, an unknown option or ID).
 Needs:  Python 3.8+, standard library only.
 """
+import hashlib
+import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -352,15 +368,351 @@ def check_index(root, rfcs):
         warn("PRD-REVIEW.md does not exist -- was the PRD verified with /verify-prd?")
 
 
+# ------------------------------------- what was written against what (trace-lock.json)
+LOCK_NAME = "trace-lock.json"
+NODE = r"(?:FR|NFR|RFC|CODE)-\d+|F\d+|[A-Z][A-Z0-9]*-\d+"
+BUILT = ("implemented", "reviewed")
+SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "coverage", "venv", "__pycache__"}
+
+
+def fingerprint(text):
+    """Hash of the wording. Emphasis, backticks and line wrapping do not count."""
+    return hashlib.sha256(" ".join(re.sub(r"[*`]", "", text).split()).encode("utf-8")).hexdigest()[:12]
+
+
+def id_texts(text, pattern):
+    """{ID: its full wording}. A list item runs to the next item at its own
+    indentation or the next heading, a heading to the next heading of its level,
+    a table definition to the end of its row. As in id_definitions, a list item
+    or heading outranks a table row, which may be an index repeating the ID."""
+    lines = text.splitlines()
+    items, rows = {}, {}
+    for i, line in enumerate(lines):
+        m = re.match(rf"^\s*\|\s*\**({pattern})\**\s*\|", line)
+        if m:
+            rows.setdefault(m.group(1), line)
+            continue
+        m = re.match(rf"^(\s*)(?:[-*]|\d+[.)]|(#{{1,6}}))\s+\**({pattern})\**\b", line)
+        if not m or m.group(3) in items:
+            continue
+        indent, level = len(m.group(1)), len(m.group(2) or "")
+        end = i + 1
+        while end < len(lines):
+            nxt = lines[end]
+            heading = re.match(r"^(#{1,6})\s", nxt)
+            if heading and (not level or len(heading.group(1)) <= level):
+                break
+            if not level and nxt.strip():
+                depth = len(nxt) - len(nxt.lstrip())
+                starts_item = re.match(r"^\s*(?:[-*]|\d+[.)])\s", nxt)
+                if (starts_item and depth <= indent) or (not lines[end - 1].strip() and depth <= indent):
+                    break
+            end += 1
+        items[m.group(3)] = "\n".join(lines[i:end])
+    return {**rows, **items}
+
+
+def feature_texts(text):
+    """{feature ID: its row without the Status column}, which changes as work proceeds."""
+    found = {}
+    for header, rows, _ in tables(text):
+        names = [h.lower() for h in header]
+        if "id" not in names:
+            continue
+        for row in rows:
+            fid = re.sub(r"[*`]", "", row[names.index("id")]).strip() if len(row) > names.index("id") else ""
+            if re.fullmatch(r"F\d+", fid):
+                # An unescaped | inside a cell gives a row more cells than the header; keep them.
+                names_of = names + [""] * (len(row) - len(names))
+                found.setdefault(fid, " | ".join(c for n, c in zip(names_of, row) if n != "status"))
+    return found
+
+
+def rfc_criteria(text):
+    """{criterion number: wording} from the '## Acceptance criteria' section."""
+    m = re.search(r"^(#{2,4})\s+(?:\d+[.)]?\s+)?Acceptance criteria\b.*?$(.*?)(?=^#{1,2}\s|\Z)", text, re.M | re.S | re.I)
+    criteria, current = {}, None
+    for line in (m.group(2) if m else "").splitlines():
+        item = re.match(r"^(\d+[a-z]?)[.)]\s+(.*)", line)
+        if item:
+            current = item.group(1)
+            criteria[current] = item.group(2)
+        elif not line.strip() or line.startswith(("#", "**")):
+            current = None  # a sub-heading between criteria belongs to none of them
+        elif current:
+            criteria[current] += "\n" + line
+    return criteria
+
+
+def planned_criteria(text):
+    """{RFC number: criteria its TEST-STRATEGY.md section has a row for}, reading
+    first cells such as `7`, `AC 7: title`, `4a`, `1, 2` and `3-5`."""
+    planned = {}
+    for m in re.finditer(r"^(#{2,3})\s[^\n]*?\bRFC-(\d+)\b[^\n]*$(.*?)(?=^##\s|^###\s[^\n]*\bRFC-\d|\Z)", text, re.M | re.S):
+        for header, rows, _ in tables(m.group(3)):
+            if not header or "criteri" not in header[0].lower():
+                continue
+            found = planned.setdefault(m.group(2), set())
+            for row in rows:
+                cell = re.sub(r"[*`]", "", row[0])
+                lead = re.match(r"\s*(?:(?:ACs?|criteri(?:on|a))\s*)?((?:#?\d+[a-z]?\s*(?:,|-|\u2013|to|and|&|/)?\s*(?:AC\s*)?)+)", cell, re.I)
+                if not lead:
+                    continue
+                for a, b in re.findall(r"(\d+[a-z]?)(?:\s*(?:-|\u2013|to)\s*(\d+))?", lead.group(1)):
+                    found.add(a)
+                    if b and a.isdigit():
+                        found |= {str(n) for n in range(int(a), min(int(b), int(a) + 200) + 1)}
+    return planned
+
+
+def check_test_plan(root, criteria):
+    path = root / "TEST-STRATEGY.md"
+    for num, planned in sorted(planned_criteria(read(path)).items()) if path.exists() else []:
+        live = [n for n, c in criteria.get(num, {}).items() if "(removed)" not in c.lower()]
+        missing = [n for n in live if n not in planned]
+        if live and missing:
+            fail(f"TEST-STRATEGY.md has no row for RFC-{num} criteria {', '.join(missing)} -- rerun /test-strategy for it")
+        if criteria.get(num):
+            for n in sorted(planned - set(criteria[num]), key=natural):
+                fail(f"TEST-STRATEGY.md plans a test for RFC-{num} criterion {n}, which does not exist")
+
+
+def rfc_statuses(root):
+    statuses = {}
+    index = root / "RFCS.md"
+    for header, rows, _ in tables(read(index)) if index.exists() else []:
+        names = [h.lower() for h in header]
+        if "status" not in names:
+            continue
+        for row in rows:
+            m = re.search(r"RFC-(\d+)", row[0]) if len(row) > names.index("status") else None
+            if m:
+                statuses[m.group(1)] = re.sub(r"[*`]", "", row[names.index("status")]).strip().lower()
+    return statuses
+
+
+def natural(node):
+    return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", node)]
+
+
+def build_links(root):
+    """{consumer: {what it relies on: fingerprint}} for the project as it is now."""
+    def text_of(name):
+        return read(root / name) if (root / name).exists() else ""
+
+    prd = id_texts(text_of("PRD.md"), r"(?:FR|NFR)-\d+")
+    rules = id_texts(text_of("RULES.md"), r"[A-Z][A-Z0-9]*-\d+")
+    features = feature_texts(text_of("FEATURES.md"))
+    links = {}
+
+    def link(consumer, ids, source):
+        found = {i: fingerprint(source[i]) for i in ids if i in source}
+        if found:
+            links.setdefault(consumer, {}).update(found)
+
+    for fid, row in features.items():
+        link(fid, re.findall(r"\b(?:FR|NFR)-\d+\b", row), prd)
+    for rid, wording in rules.items():
+        link(rid, re.findall(r"\b(?:FR|NFR)-\d+\b", wording), prd)
+    folder = root / "RFCs"
+    rfcs = {}
+    for path in sorted(folder.glob("RFC-*.md")) if folder.is_dir() else []:
+        m = re.match(r"RFC-(\d+)", path.name)
+        if m:
+            rfcs.setdefault(m.group(1), read(path))
+    criteria = {num: rfc_criteria(text) for num, text in rfcs.items()}
+    specs = {f"RFC-{num}": "\n".join(f"{n}. {c}" for n, c in crit.items()) for num, crit in criteria.items() if crit}
+    statuses = rfc_statuses(root)
+    for num, text in rfcs.items():
+        name = f"RFC-{num}"
+        # The header lines are often shorter than what the criteria rely on, so an ID
+        # cited in a criterion counts too. Prose elsewhere may only mention an ID.
+        body = "\n".join(criteria[num].values())
+        link(name, re.findall(r"\bF\d+\b", f"{field(text, 'Features')} {body}"), features)
+        link(name, re.findall(r"\b[A-Z][A-Z0-9]*-\d+\b", f"{field(text, 'Rules')} {body}"), rules)
+        link(name, re.findall(r"\b(?:FR|NFR)-\d+\b", body), prd)
+        link(name, re.findall(r"RFC-\d+", field(text, "Depends on", "Builds upon", "Predecessors") or ""), specs)
+        # Code is only claimed to match its RFC while the index says so. An RFC set
+        # back to Spec changed or Changes requested already admits that it does not.
+        if statuses.get(num, "").startswith(BUILT):
+            link(f"CODE-{num}", [f"{name}#{n}" for n in criteria[num]],
+                 {f"{name}#{n}": c for n, c in criteria[num].items()})
+    return links, criteria
+
+
+def downstream(links, start):
+    """Every consumer of `start`, direct or through another, in link order."""
+    seen, queue = [], [start]
+    while queue:
+        node = queue.pop(0)
+        for consumer in sorted(links, key=natural):
+            hit = any(up == node or up.startswith(node + "#") for up in links[consumer])
+            if hit and consumer not in seen and consumer != start:
+                seen.append(consumer)
+                queue.append(consumer)
+    return seen
+
+
+def test_tags(root):
+    """{(RFC number, criterion): ["path:line", ...]} for tags such as RFC-003#7 in
+    files that are not markdown."""
+    tags = {}
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
+        for name in files:
+            path = Path(folder) / name
+            if name.lower().endswith((".md", ".mdx", ".lock")) or name in (LOCK_NAME, "trace-check.py") or path.is_symlink():
+                continue
+            try:
+                if path.stat().st_size > 1_000_000:
+                    continue
+                data = path.read_bytes()
+            except OSError:
+                continue
+            if b"RFC-" not in data or b"\0" in data:
+                continue
+            for no, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
+                for num, crit in re.findall(r"\bRFC-(\d+)#(\d+[a-z]?)\b", line):
+                    tags.setdefault((num, crit), []).append(f"{path.relative_to(root).as_posix()}:{no}")
+    return tags
+
+
+def load_lock(root):
+    path = root / LOCK_NAME
+    if not path.exists():
+        return None
+    try:
+        links = json.loads(read(path))["links"]
+        if not all(isinstance(v, dict) for v in links.values()):
+            raise ValueError
+        return links
+    except (ValueError, KeyError, TypeError, AttributeError):
+        # A merge conflict in the lock must not read as "nothing recorded".
+        fail(f"{LOCK_NAME} is not readable -- restore it from git; deleting it forgets what was reread")
+        return None
+
+
+def save_lock(root, links):
+    ordered = {c: dict(sorted(links[c].items(), key=lambda kv: natural(kv[0]))) for c in sorted(links, key=natural)}
+    body = json.dumps({"version": 1, "links": ordered}, indent=1) + "\n"
+    (root / LOCK_NAME).write_text(body, encoding="utf-8")
+
+
+def check_links(root, links, criteria):
+    tags = test_tags(root)
+    for (num, crit), places in sorted(tags.items()):
+        if num in criteria and criteria[num] and crit not in criteria[num]:
+            fail(f"{places[0]} names RFC-{num}#{crit}, but RFC-{num} has no criterion {crit}")
+    for consumer in sorted((c for c in links if c.startswith("CODE-")), key=natural):
+        num = consumer[5:]
+        tagged = {c for n, c in tags if n == num}
+        missing = [c for c in criteria[num] if c not in tagged and "(removed)" not in criteria[num][c].lower()]
+        if tagged and missing:
+            warn(f"RFC-{num}: no test names criteria {', '.join(missing)} (tag: RFC-{num}#{missing[0]}) -- fine if they are checked by hand")
+    had_lock = (root / LOCK_NAME).exists()
+    lock = load_lock(root)
+    if lock is None:
+        if not had_lock and any(c.startswith("RFC-") for c in links):
+            warn(f"no {LOCK_NAME}, so a requirement reworded after its RFC was written goes unnoticed -- run --accept to record the project as it stands")
+        return
+    unrecorded = []
+    moved_specs = {}  # RFC whose criteria changed -> RFCs that build on it
+    for consumer in sorted(links, key=natural):
+        known = lock.get(consumer, {})
+        changed = [u for u in links[consumer] if u in known and known[u] != links[consumer][u]]
+        new = [u for u in links[consumer] if u not in known]
+        if consumer.startswith("CODE-") and known:
+            num = consumer[5:]
+            moved = [u.split("#")[1] for u in changed + new]
+            if moved:
+                tests = [p for c in moved for p in tags.get((num, c), [])]
+                fail(f"RFC-{num} is marked as built, but criteria {', '.join(moved)} changed since its code was accepted"
+                     f" -- set it to Spec changed and redo them{'; tests: ' + ', '.join(tests) if tests else ''}")
+            continue
+        for up in [u for u in changed if u.startswith("RFC-")]:
+            # Most RFCs use a small part of a predecessor, so this asks for a look
+            # and does not fail: on a real project one reworded criterion would
+            # otherwise fail every RFC after it.
+            moved_specs.setdefault(up, []).append(consumer)
+        changed = [u for u in changed if not u.startswith("RFC-")]
+        if changed:
+            after = downstream(links, consumer)
+            fail(f"{consumer} was written against an older {', '.join(changed)} -- reread it, fix it if needed, then --accept {consumer}"
+                 + (f" (relies on it: {', '.join(after)})" if after else ""))
+        if new:
+            unrecorded.append(consumer)
+    for up, users in sorted(moved_specs.items(), key=lambda kv: natural(kv[0])):
+        warn(f"{up}'s criteria changed after {', '.join(users)} were written on top of it -- check what each uses, then --accept it")
+    if unrecorded:
+        warn(f"not recorded in {LOCK_NAME} yet: {', '.join(unrecorded)} -- run --accept once they match what they cite")
+
+
+def accept(root, links, ids):
+    lock = load_lock(root)
+    if FAILS:
+        print(f"trace-check: error: {FAILS[0]}", file=sys.stderr)
+        return 2
+    unknown = [i for i in ids if i not in links]
+    if unknown:
+        print(f"trace-check: nothing to accept for {', '.join(unknown)}: it is not defined, cites nothing, or"
+              " (CODE-n) its RFC is not Implemented or Reviewed", file=sys.stderr)
+        return 2
+    # Code whose RFC is back at Spec changed has no links now; keep its record, or
+    # marking the RFC Implemented again would look like a first acceptance.
+    kept = {c: dict(v) for c, v in (lock or {}).items() if c in links or c.startswith("CODE-")}
+    recorded = 0
+    for consumer in links:
+        if consumer in ids:
+            kept[consumer] = links[consumer]
+        elif consumer.startswith("CODE-") and consumer in kept:
+            continue  # a criterion added after the code was accepted is a change, not a first record
+        elif not ids:
+            for up, mark in links[consumer].items():
+                if up not in kept.get(consumer, {}):
+                    kept.setdefault(consumer, {})[up] = mark
+                    recorded += 1
+    save_lock(root, kept)
+    if ids:
+        print(f"trace-check: accepted {', '.join(ids)}")
+        return 0
+    print(f"trace-check: recorded {recorded} new link(s) in {LOCK_NAME}. Commit it with the documents.")
+    changed = [c for c in sorted(links, key=natural) if kept.get(c) != links[c] and
+               any(kept[c].get(u) != h for u, h in links[c].items())]
+    if changed:
+        # Accepting these in bulk would hide the very changes this file exists to show.
+        print(f"  not accepted, because what they rely on changed: {', '.join(changed)} -- reread each, then --accept it by name")
+    return 0
+
+
+def impact(root, links, criteria, ids):
+    known = set(links) | {u for v in links.values() for u in v}
+    tags = test_tags(root)
+    for node in ids:
+        after = downstream(links, node)
+        if node not in known:
+            print(f"{node}: nothing cites it, or it is not defined")
+            continue
+        print(f"{node}: {', '.join(after) if after else 'nothing downstream'}")
+        built = [c[5:] for c in after if c.startswith("CODE-")]
+        tests = sorted({p.rsplit(":", 1)[0] for (num, _), places in tags.items() if num in built for p in places})
+        if tests:
+            print(f"  tests: {', '.join(tests)}")
+    return 0
+
+
 def main():
     args = sys.argv[1:]
     if args and args[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
-    if len(args) > 1 or (args and args[0].startswith("-")):
-        print(f"trace-check: usage: trace-check.py [project-dir]  (got: {' '.join(args)})", file=sys.stderr)
+    modes = [a for a in args if a in ("--accept", "--impact")]
+    ids = [a for a in args if re.fullmatch(NODE, a)] if modes else []
+    paths = [a for a in args if a not in modes and a not in ids]
+    if len(modes) > 1 or len(paths) > 1 or (paths and paths[0].startswith("-")) or (modes == ["--impact"] and not ids):
+        print("trace-check: usage: trace-check.py [project-dir] [--accept [ID ...] | --impact ID ...]"
+              f"  (got: {' '.join(args)})", file=sys.stderr)
         return 2
-    root = Path(args[0] if args else ".").resolve()
+    root = Path(paths[0] if paths else ".").resolve()
     # A mistyped path must not read as "nothing to check": a hook or CI job
     # gating on the exit code would pass without checking anything.
     if not root.is_dir():
@@ -369,11 +721,16 @@ def main():
     if not (root / "PRD.md").exists():
         print(f"trace-check: no PRD.md in {root} -- nothing to check yet")
         return 0
+    links, criteria = build_links(root)
+    if modes:
+        return accept(root, links, ids) if modes == ["--accept"] else impact(root, links, criteria, ids)
     prd_ids = check_prd(root)
     features = check_features(root, prd_ids)
     rule_ids = check_rules(root)
     rfcs = check_rfcs(root, features, rule_ids)
     check_index(root, rfcs)
+    check_test_plan(root, criteria)
+    check_links(root, links, criteria)
 
     print(f"trace-check: {root}")
     print(f"  {len(prd_ids)} requirements, {len(features)} features, {len(rule_ids)} rules, {len(rfcs)} RFCs")

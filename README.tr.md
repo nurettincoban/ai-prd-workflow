@@ -27,6 +27,45 @@ AI kodlama ajanları kod yazmakta iyidir. Ne yapılacağına karar vermekte, dü
 
 Her adım, bir sonraki adımın okuyacağı bir markdown dosyası yazar; böylece kararlar sohbet oturumu kapandığında kaybolmaz. Bir betik de bu dosyaların hâlâ birbiriyle tutarlı olduğunu kontrol eder. Öğrenilecek bir CLI, benimsenecek bir framework, bağımlı kalınacak bir araç yok: komutlar düz prompt'lardır ve Claude Code, Codex, Copilot, Cursor, Gemini CLI, OpenCode ve Devin için skill olarak kurulur.
 
+## Kod yazıldıktan sonra spec değişirse
+
+Biri PRD'de tek bir satırı değiştirir: bitmiş bir görevi yeniden "bitti" yapmak eskiden sorun değildi, artık hata. Hiçbir şey bozulmaz. Bütün ID'ler hâlâ geçerlidir, testler hâlâ geçer ve kod artık spec'in söylediğinin tersini yapar. Sıradaki ajan da hangi dosyayı önce açarsa ona inanır.
+
+Bir prompt bunu çözemez; bu yüzden işi bir betik yapar. `trace-check.py`, her dokümanın hangi metne dayanarak yazıldığını commit'lediğiniz `trace-lock.json` dosyasına kaydeder. Metin değiştiğinde, eski metnin üzerine kurulan her şey, biri onu yeniden okuyana kadar kontrolden geçemez:
+
+```
+FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
+      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+```
+
+`CODE-003`, RFC-003'ten yazılan koddur. Testler kanıtladıkları kriterle etiketlenmişse (`RFC-003#7`), değişen bir kriter hangi testlere yeniden bakılacağını da söyler. Bitmiş örnekte deneyin. Yalnızca Python gerekir; model ya da API anahtarı gerekmez:
+
+```bash
+git clone https://github.com/nurettincoban/ai-prd-workflow.git
+cp -r ai-prd-workflow/examples/todo-cli td && cd td
+python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    # projeyi olduğu gibi kaydet
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
+python3 ../ai-prd-workflow/scripts/trace-check.py .             # değişikliğin nereye ulaştığını gör
+```
+
+İkinci çalıştırma, bizim yerleştirmediğimiz bir sorunu da bildirir: örneğin test planının atladığı bir RFC-006 kriteri.
+
+- **Ajanınızda:** komutlar kontrolü çalıştırır, yazdıklarını kaydeder ve bir değişikliği ancak yeniden okuduktan sonra kabul etmeleri istenir. `--impact FR-3`, bir gereksinimi değiştirmeden *önce* ona bağlı her şeyi listeler; `/manage-changes` bu listeden başlar.
+- **CI'da:** spec'i değiştirip gerisini unutan pull request'i tek bir adım durdurur.
+
+```yaml
+# .github/workflows/spec.yml
+on: pull_request
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nurettincoban/ai-prd-workflow@main   # ya da bir commit'e sabitleyin
+```
+
+Fikir, güvenlik açısından kritik yazılımlarda kullanılan gereksinim araçlarından alındı; orada adı *suspect link*'tir ([Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html)'ta var). Betik metnin değiştiğini görür, değişikliğin önemli olup olmadığını değil: buna yine siz ya da ajanınız karar verir.
+
 ## Bir çalıştırmanın ürettikleri
 
 Kendi v2.0 prompt'larımızın ürettiği küçük bir URL kısaltıcının spesifikasyonunu aldık. Bitmiş görünüyor. Komutları onun üzerinde çalıştırdık; daha hiç kod yokken yakaladıklarından üçü şunlar:

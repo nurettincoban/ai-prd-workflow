@@ -12,7 +12,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-d97757)](#quick-start)
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-Codex%20%C2%B7%20Copilot%20%C2%B7%20Cursor%20%C2%B7%20Gemini%20%C2%B7%20OpenCode%20%C2%B7%20Devin-555555)](#install-options)
 
-**[🌐 Website](https://nurettincoban.github.io/ai-prd-workflow/)** · **[See a real run](#what-one-run-produced)** · **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[Why](#why-this-workflow)** · **[Evidence](#evidence)** · **[Install options](#install-options)**
+**[🌐 Website](https://nurettincoban.github.io/ai-prd-workflow/)** · **[When the spec changes](#when-the-spec-changes-after-the-code-is-built)** · **[See a real run](#what-one-run-produced)** · **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[Why](#why-this-workflow)** · **[Evidence](#evidence)** · **[Install options](#install-options)**
 
 English · [简体中文](README.zh-CN.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md)
 
@@ -22,7 +22,46 @@ English · [简体中文](README.zh-CN.md) · [Türkçe](README.tr.md) · [日�
 
 AI coding agents write code well. They are worse at deciding what to build, remembering yesterday's decisions, and noticing when two documents disagree. This workflow handles that part. It takes an idea — or a codebase that already exists — to a reviewed product spec (PRD), prioritized features, project rules, and small implementation specs (RFCs) in dependency order. Then it implements and reviews them one at a time.
 
-Every step writes a markdown file that the next step reads, so decisions outlive the chat session. A script checks that the files still agree with each other. No CLI to learn, no framework to adopt, no lock-in: the commands are plain prompts, installed as skills for Claude Code, Codex, Copilot, Cursor, Gemini CLI, OpenCode and Devin.
+Every step writes a markdown file that the next step reads, so decisions outlive the chat session. A script checks that the files still agree with each other, and fails when a requirement changes under code that was already built on it. No CLI to learn, no framework to adopt, no lock-in: the commands are plain prompts, installed as skills for Claude Code, Codex, Copilot, Cursor, Gemini CLI, OpenCode and Devin.
+
+## When the spec changes after the code is built
+
+Someone rewords one line of the PRD: marking a finished task done again used to be fine, and is now an error. Nothing breaks. Every ID still resolves, the tests still pass, and the code now does the opposite of what the spec says. The next agent reads whichever file it opens first.
+
+This is the part a prompt cannot fix, so a script does it. `trace-check.py` records what each document was written against, in a `trace-lock.json` you commit. When the wording changes, whatever was built on the old text fails the check until someone rereads it:
+
+```
+FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
+      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+```
+
+`CODE-003` is the code built from RFC-003. If its tests are tagged with the criterion they prove (`RFC-003#7`), a reworded criterion also names the tests to revisit. Try it on the finished example. It needs Python and nothing else, no model and no API key:
+
+```bash
+git clone https://github.com/nurettincoban/ai-prd-workflow.git
+cp -r ai-prd-workflow/examples/todo-cli td && cd td
+python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    # record the project as it stands
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
+python3 ../ai-prd-workflow/scripts/trace-check.py .             # see what the edit reached
+```
+
+The second run also reports a problem we did not plant: a criterion of RFC-006 that the example's test plan missed.
+
+- **In your agent:** the commands run the check, record what they write, and are told to accept a change only after rereading. `--impact FR-3` lists everything downstream of a requirement *before* you change it, and `/manage-changes` starts from that list.
+- **In CI:** one step fails the pull request that changes the spec and forgets the rest.
+
+```yaml
+# .github/workflows/spec.yml
+on: pull_request
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nurettincoban/ai-prd-workflow@main   # or pin a commit
+```
+
+The idea is borrowed from requirements tools for safety-critical software, where it is called a *suspect link* ([Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html) has it). It sees that wording changed, not whether the change matters: you or your agent still decide that.
 
 ## What one run produced
 
@@ -140,7 +179,7 @@ A few rules hold it together:
 
 - **Plan, approve, then code.** `/implement-rfc` stops after the plan and waits for you.
 - **Review with fresh eyes.** `/review-rfc` will not review code written in the same conversation. In Claude Code it runs in a separate context automatically.
-- **IDs never change.** Requirements, features, rules, and RFCs cite each other by ID. [`scripts/trace-check.py`](scripts/trace-check.py) fails when a citation breaks or a Must-have feature has no RFC, and the commands run it for you.
+- **IDs never change.** Requirements, features, rules, and RFCs cite each other by ID. [`scripts/trace-check.py`](scripts/trace-check.py) fails when a citation breaks, a Must-have feature has no RFC, or [the wording behind an ID changed](#when-the-spec-changes-after-the-code-is-built) after something was built on it. The commands run it for you.
 - **When files disagree,** `PRD.md` wins over `FEATURES.md`, which wins over `RULES.md`, then the RFCs. The commands say which file they followed, and flag the other for correction.
 
 ## Why this workflow
@@ -166,7 +205,8 @@ Everything in this section that you can check, you can check here:
 
 - **[The url-shortener example](examples/url-shortener/)** — the v2.0 spec, the problems we found in it by hand, and a full run of the 3.1.0 commands on it (the prompts have changed since; the example says how). Fresh-context runs that never saw our list found 10 of 10 PRD problems (`/verify-prd`) and 11 of 13 cross-document problems in three of three `/workflow-status` runs, plus several we had missed. Cold reads by a second model, run by hand in this example, found over 150 places where the generated RFCs would have made an implementer guess; the [reports](examples/url-shortener/cold-reads/) are there too. Apart from the three `/workflow-status` runs, these are single runs of one model.
 - **[The todo-cli example](examples/todo-cli/)** — a ten-line idea for a terminal to-do list, taken all the way to reviewed code and 91 passing tests, every step on Claude Sonnet 5.5 with nobody answering questions. It shows what the reviews sent back and why, the one decision the run made on the user's behalf, and an outside critic's bug report taken through `/manage-changes`: the bugs went back to their RFCs, and the four changes to what `td` should do wait for the user.
-- **[The eval suite](evals/)** — runs the same checks with and without the workflow, on your own account, so you can measure the difference yourself. It grades the ten PRD problems and seven of the thirteen cross-document ones, the ones a regular expression can recognize reliably. [Our run](evals/README.md#results) found no difference on the PRD review or on keeping IDs, because a plain agent did as well. It found a small one on the cross-document check, 0.81 against 0.71 over three runs each.
+- **[The eval suite](evals/)** — runs the same checks with and without the workflow, on your own account, so you can measure the difference yourself. It grades the ten PRD problems and seven of the thirteen cross-document ones, the ones a regular expression can recognize reliably. [Our run](evals/README.md#results) found no difference on the PRD review or on keeping IDs, because a plain agent did as well. It found a small one on the cross-document check, 0.81 against 0.71 over three runs each. So do not adopt this for the review prompts alone: a good model reviews a PRD without them. What it adds is the written record and the check on it.
+- **[The spec drift check](scripts/measure-drift.py)** — needs no model, so it can be tested exhaustively. Rewording each of the 501 lines in the two examples that something else relies on, one at a time, was flagged 501 times, and edits that only change formatting were flagged 0 times. That shows the script reads these documents correctly. It does not show how often real projects drift, or how well an agent repairs what is flagged; the new [`workflow-status-finds-reworded-specs`](evals/) case is there to measure that, and nobody has run it yet.
 
 <p align="center">
   <img src=".github/demo-workflow-status.svg" width="860" alt="/workflow-status auditing the v2.0 example: the traceability check fails because F7 has no RFC and RFCS.md is missing, then reading the documents against each other finds 20 inconsistencies, such as no RFC building the UI and HTTP 301 caching breaking click counts">

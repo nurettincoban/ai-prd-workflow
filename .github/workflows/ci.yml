@@ -53,6 +53,26 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Unit tests for the traceability checker
         run: python -m unittest discover scripts -v
+      - name: Every reworded line in the examples is flagged, and no formatting edit is
+        run: python scripts/measure-drift.py
+
+  action:
+    name: The GitHub Action passes and fails when it should
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          path: examples/url-shortener/after
+      - id: broken
+        uses: ./
+        continue-on-error: true
+        with:
+          path: examples/url-shortener/before
+      - name: The incomplete example must fail
+        env:
+          OUTCOME: ${{ steps.broken.outcome }}
+        run: test "$OUTCOME" = failure
 
   skills:
     name: Generated skills and install.sh

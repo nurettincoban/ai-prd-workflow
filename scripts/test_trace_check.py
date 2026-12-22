@@ -18,9 +18,15 @@ def project(files):
     return root
 
 
-def run(root):
-    result = subprocess.run([sys.executable, str(SCRIPT), str(root)], capture_output=True, text=True, encoding="utf-8")
-    return result.returncode, result.stdout
+def run(root, *args):
+    result = subprocess.run([sys.executable, str(SCRIPT), str(root), *args], capture_output=True, text=True, encoding="utf-8")
+    return result.returncode, result.stdout + result.stderr
+
+
+def edit(root, name, old, new):
+    text = (root / name).read_text(encoding="utf-8")
+    assert old in text, f"{old!r} not in {name}"
+    (root / name).write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
 CLEAN = {
@@ -77,7 +83,8 @@ class TraceCheckTest(unittest.TestCase):
     def test_consistent_project_passes(self):
         code, out = run(project(CLEAN))
         self.assertEqual(code, 0, out)
-        self.assertIn("0 failure(s), 0 warning(s)", out)
+        self.assertIn("0 failure(s), 1 warning(s)", out)
+        self.assertIn("no trace-lock.json", out)
 
     def test_no_prd_is_not_an_error(self):
         code, out = run(project({"README.md": "hi"}))
@@ -271,6 +278,196 @@ class TraceCheckTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("FAIL  F2 (Must have) is not assigned to any RFC", out)
         self.assertIn("WARN  F3 (Could have) is not assigned to any RFC", out)
+
+
+def built_project():
+    """CLEAN plus numbered criteria, a test plan and a tagged test, all recorded."""
+    files = dict(CLEAN)
+    files["RFCs/RFC-001-Core.md"] = """
+        # RFC-001: Core
+        **Features**: F1
+        **Depends on**: none
+        **Rules**: ARCH-1, SEC-1
+
+        ## Acceptance criteria
+
+        1. A valid URL returns 201 with a code
+        2. An invalid URL returns 400
+           and stores nothing
+
+        ## Implementation Notes
+        Built.
+        """
+    files["TEST-STRATEGY.md"] = """
+        ## RFC-001: Core
+        | Criterion | Test | Level |
+        |---|---|---|
+        | AC 1: creates | post | unit |
+        | 2 | bad url | unit |
+        """
+    files["tests/test_core.py"] = """
+        def test_creates():  # RFC-001#1
+            pass
+        def test_rejects():  # RFC-001#2
+            pass
+        """
+    root = project(files)
+    code, out = run(root, "--accept")
+    assert code == 0, out
+    return root
+
+
+class SpecDriftTest(unittest.TestCase):
+    def test_a_recorded_project_is_quiet(self):
+        code, out = run(built_project())
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 failure(s), 0 warning(s)", out)
+
+    def test_a_reworded_requirement_fails_what_was_written_on_it(self):
+        root = built_project()
+        edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
+        code, out = run(root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  F1 was written against an older FR-1", out)
+        self.assertIn("relies on it: RFC-001, CODE-001, RFC-002", out)
+        self.assertNotIn("F2 was written", out)
+        # The feature is reread and still right: nothing further down is suspect.
+        self.assertEqual(run(root, "--accept", "F1")[0], 0)
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_a_change_travels_one_step_at_a_time(self):
+        root = built_project()
+        edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
+        edit(root, "FEATURES.md", "returns a code", "returns a code and an expiry")
+        run(root, "--accept", "F1")
+        code, out = run(root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  RFC-001 was written against an older F1", out)
+
+    def test_a_reworded_rule_fails_every_rfc_that_cites_it(self):
+        root = built_project()
+        edit(root, "RULES.md", "Validate all input", "Validate and log all input")
+        out = run(root)[1]
+        self.assertIn("RFC-001 was written against an older SEC-1", out)
+        self.assertIn("RFC-002 was written against an older SEC-1", out)
+
+    def test_a_rule_cited_only_in_a_criterion_counts(self):
+        files = dict(CLEAN)
+        files["RULES.md"] += "- **SEC-2**: Files are private\n"
+        files["RFCs/RFC-001-Core.md"] += "\n## Acceptance criteria\n\n1. The file is private (SEC-2)\n"
+        root = project(files)
+        run(root, "--accept")
+        edit(root, "RULES.md", "Files are private", "Files are public")
+        self.assertIn("RFC-001 was written against an older SEC-2", run(root)[1])
+
+    def test_a_criterion_changed_under_built_code_names_the_tests(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "and stores nothing", "and stores the attempt")
+        code, out = run(root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RFC-001 is marked as built, but criteria 2 changed", out)
+        self.assertIn("tests: tests/test_core.py:3", out)
+        self.assertIn("WARN  RFC-001's criteria changed after RFC-002", out)
+        # Admitting it in the index clears the failure; claiming it is built again brings it back.
+        edit(root, "RFCS.md", "Reviewed -- PASS", "Spec changed")
+        self.assertNotIn("marked as built", run(root)[1])
+        run(root, "--accept")
+        edit(root, "RFCS.md", "Spec changed", "Implemented")
+        self.assertIn("criteria 2 changed", run(root)[1])
+        self.assertEqual(run(root, "--accept", "CODE-001", "RFC-002")[0], 0)
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_a_criterion_added_to_built_code_is_a_change(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "   and stores nothing\n", "   and stores nothing\n3. A duplicate returns 409\n")
+        run(root, "--accept")
+        out = run(root)[1]
+        self.assertIn("criteria 3 changed", out)
+        self.assertIn("TEST-STRATEGY.md has no row for RFC-001 criteria 3", out)
+        self.assertIn("no test names criteria 3", out)
+
+    def test_formatting_status_and_notes_are_not_changes(self):
+        root = built_project()
+        edit(root, "PRD.md", "Create a short link", "**Create** a\n  short `link`")
+        edit(root, "RFCs/RFC-001-Core.md", "Built.", "Built, then fixed.")
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 warning(s)", out)
+
+    def test_a_pipe_inside_a_feature_cell_does_not_hide_the_end_of_the_row(self):
+        files = dict(CLEAN)
+        files["FEATURES.md"] = files["FEATURES.md"].replace("returns a code |", "`td list | head` works, quietly |")
+        root = project(files)
+        run(root, "--accept")
+        edit(root, "FEATURES.md", "quietly", "loudly")
+        self.assertIn("RFC-001 was written against an older F1", run(root)[1])
+
+    def test_accept_without_ids_never_accepts_a_change(self):
+        root = built_project()
+        edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
+        code, out = run(root, "--accept")
+        self.assertIn("not accepted, because what they rely on changed: F1", out)
+        self.assertEqual(run(root)[0], 1)
+
+    def test_accept_rejects_an_unknown_id(self):
+        root = built_project()
+        before = (root / "trace-lock.json").read_text()
+        code, out = run(root, "--accept", "F99")
+        self.assertEqual(code, 2, out)
+        self.assertEqual((root / "trace-lock.json").read_text(), before)
+
+    def test_a_damaged_lock_fails_and_is_not_overwritten(self):
+        root = built_project()
+        (root / "trace-lock.json").write_text("<<<<<<< HEAD\n", encoding="utf-8")
+        code, out = run(root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("trace-lock.json is not readable", out)
+        self.assertEqual(run(root, "--accept")[0], 2)
+        self.assertEqual((root / "trace-lock.json").read_text(), "<<<<<<< HEAD\n")
+
+    def test_new_work_is_a_warning_until_recorded(self):
+        root = built_project()
+        edit(root, "FEATURES.md", "| F3 |", "| F4 | List links | Could | FR-1 | Low | lists |\n| F3 |")
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("not recorded in trace-lock.json yet: F4", out)
+        run(root, "--accept")
+        self.assertNotIn("not recorded", run(root)[1])
+
+    def test_impact_lists_everything_downstream_and_changes_nothing(self):
+        root = built_project()
+        before = (root / "trace-lock.json").read_text()
+        code, out = run(root, "--impact", "FR-1")
+        self.assertEqual(code, 0, out)
+        self.assertIn("FR-1: F1, RFC-001, CODE-001, RFC-002", out)
+        self.assertIn("tests: tests/test_core.py", out)
+        self.assertEqual((root / "trace-lock.json").read_text(), before)
+
+    def test_a_tag_for_a_missing_criterion_fails(self):
+        root = built_project()
+        edit(root, "tests/test_core.py", "RFC-001#2", "RFC-001#9")
+        out = run(root)[1]
+        self.assertIn("names RFC-001#9, but RFC-001 has no criterion 9", out)
+        self.assertIn("no test names criteria 2", out)
+
+    def test_the_script_copied_into_a_project_is_not_read_as_a_test(self):
+        root = built_project()
+        (root / "scripts").mkdir()
+        (root / "scripts" / "trace-check.py").write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_windows_line_endings_are_not_changes(self):
+        root = built_project()
+        for path in root.rglob("*.md"):
+            path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_plan_rows_may_name_ranges_and_lists(self):
+        root = built_project()
+        edit(root, "TEST-STRATEGY.md", "| AC 1: creates | post | unit |\n| 2 | bad url | unit |", "| AC 1-2 | both | unit |")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+        edit(root, "TEST-STRATEGY.md", "| AC 1-2 |", "| 1, 2 and 7 |")
+        self.assertIn("plans a test for RFC-001 criterion 7, which does not exist", run(root)[1])
 
 
 if __name__ == "__main__":

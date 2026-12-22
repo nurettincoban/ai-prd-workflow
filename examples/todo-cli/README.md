@@ -98,7 +98,7 @@ What happened next:
 - **RFC-002's first fix claimed the Ctrl-C traceback was gone in 60 of 60 tries.** The reviewer reran it, got 29 of 60, and sent it back. The claim came from a shell loop that cannot deliver Ctrl-C to a background job at all. The second fix measured with a real driver: 72 tracebacks in 252 timed tries before, 48 after, all of them inside Python's own start-up, before `td` runs a line.
 - The reviewer also made "exit 1 after a save" blocking for RFC-002, because it breaks SAFE-6. Fixing it needs the user's answer on Change 3, so **RFC-002 is In progress, waiting for that decision.**
 
-Not everything the workflow can see, it checks. RFC-003 has the same SAFE-6 problem and is still marked Reviewed. Open conflict 12 names it, but this run's RFCS.md predates the conflict format that `trace-check.py` reads, so the check passes.
+Not everything the workflow can see, it checks. RFC-003 has the same SAFE-6 problem and is still marked Reviewed. Open conflict 12 names it, but this run's RFCS.md predates the conflict format that `trace-check.py` reads, so the check says nothing about it. What the check does report on this folder, since 3.3.0, is one failure: [TEST-STRATEGY.md](TEST-STRATEGY.md) has no row for RFC-006's criterion 12. WORKFLOW-STATUS.md had said the plan was behind; the script can now see it by itself.
 
 ## Where it stands
 

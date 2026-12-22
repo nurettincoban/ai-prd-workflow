@@ -74,17 +74,27 @@ Every one of those has shipped as a real bug: a review record no command produce
 | Command | Prompt | Reads | Writes |
 |---|---|---|---|
 | `/create-prd` | interactive-prd-creation-prompt.md | code | PRD.md |
-| `/document-existing` | document-existing-prompt.md | code | PRD.md, FEATURES.md, RULES.md |
-| `/verify-prd` | prd-comprehensive-verification-prompt.md | PRD.md, code | PRD.md, PRD-REVIEW.md |
-| `/extract-features` | prd-to-features-prompt.md | PRD.md, PRD-REVIEW.md | FEATURES.md |
-| `/generate-rules` | prd-to-rules-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, code | RULES.md |
-| `/generate-rfcs` | prd-to-rfcs-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md | RFCs/, RFCS.md, cold-reads/ |
-| `/test-strategy` | testing-strategy-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, code | TEST-STRATEGY.md |
-| `/implement-rfc` | implementation-prompt-template.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, cold-reads/ | code, RFCs/, RFCS.md |
-| `/review-rfc` | code-review-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, code | reviews/, RFCS.md, FEATURES.md |
-| `/manage-changes` | prd-change-management-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, changes/, code | changes/, PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md |
-| `/workflow-status` | workflow-status-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, changes/, code | — |
+| `/document-existing` | document-existing-prompt.md | code, trace-lock.json | PRD.md, FEATURES.md, RULES.md, trace-lock.json |
+| `/verify-prd` | prd-comprehensive-verification-prompt.md | PRD.md, code, trace-lock.json | PRD.md, PRD-REVIEW.md, trace-lock.json |
+| `/extract-features` | prd-to-features-prompt.md | PRD.md, PRD-REVIEW.md, trace-lock.json | FEATURES.md, trace-lock.json |
+| `/generate-rules` | prd-to-rules-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, code, trace-lock.json | RULES.md, trace-lock.json |
+| `/generate-rfcs` | prd-to-rfcs-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, trace-lock.json | RFCs/, RFCS.md, cold-reads/, trace-lock.json |
+| `/test-strategy` | testing-strategy-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, code, trace-lock.json | TEST-STRATEGY.md, trace-lock.json |
+| `/implement-rfc` | implementation-prompt-template.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, cold-reads/, trace-lock.json | code, RFCs/, RFCS.md, trace-lock.json |
+| `/review-rfc` | code-review-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, code, trace-lock.json | reviews/, RFCS.md, FEATURES.md |
+| `/manage-changes` | prd-change-management-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, changes/, code, trace-lock.json | changes/, PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, trace-lock.json |
+| `/workflow-status` | workflow-status-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, changes/, code, trace-lock.json | — |
 <!-- contracts:end -->
+
+## Spec Drift
+
+`trace-lock.json` holds a fingerprint of every requirement, rule, feature and criterion that something else relies on. Three rules keep it worth having:
+
+- **`--accept` without IDs never accepts a change**, only links nobody recorded yet. Do not add a flag that accepts everything: an agent told to "fix every FAIL" would use it.
+- **Formatting, Status values and Implementation Notes are not changes.** A check that fails on a reflowed paragraph gets switched off.
+- **An RFC whose predecessor changed is a warning, not a failure.** Most RFCs use a small part of a predecessor.
+
+`python3 scripts/measure-drift.py` rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm. Run it after touching the parsing in `trace-check.py`.
 
 ## README Translations
 

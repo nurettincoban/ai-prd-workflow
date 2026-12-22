@@ -27,6 +27,45 @@ AI コーディングエージェントはコードを書くのが得意です�
 
 各ステップは次のステップが読む markdown ファイルを書き出すので、チャットセッションが終わっても決定は失われません。さらにスクリプトが、ファイル同士の整合性が保たれているかをチェックします。覚えるべき CLI も、導入すべきフレームワークも、ロックインもありません。コマンドはただのプロンプトで、Claude Code、Codex、Copilot、Cursor、Gemini CLI、OpenCode、Devin 向けのスキルとしてインストールされます。
 
+## コードができた後に仕様が変わったら
+
+誰かが PRD の 1 行を書き換えます。完了済みのタスクをもう一度完了にすることは、以前は問題なく、今はエラーです。何も壊れません。ID はすべて有効なまま、テストも通ったまま、コードは仕様と正反対の動きをします。次のエージェントは、最初に開いたファイルを信じます。
+
+これはプロンプトでは解決できないので、スクリプトが担当します。`trace-check.py` は、各ドキュメントがどの文面をもとに書かれたかを `trace-lock.json` に記録します（このファイルはコミットします）。文面が変わると、古い文面の上に作られたものは、誰かが読み直すまでチェックに失敗します。
+
+```
+FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
+      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+```
+
+`CODE-003` は RFC-003 から書かれたコードです。テストに、それが証明する受け入れ基準のタグ（`RFC-003#7`）を付けておくと、基準が書き換えられたときに見直すべきテストも表示されます。完成済みの例で試せます。必要なのは Python だけで、モデルも API キーも要りません。
+
+```bash
+git clone https://github.com/nurettincoban/ai-prd-workflow.git
+cp -r ai-prd-workflow/examples/todo-cli td && cd td
+python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    # 現在の状態を記録する
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
+python3 ../ai-prd-workflow/scripts/trace-check.py .             # 変更がどこまで届くかを見る
+```
+
+2 回目の実行では、私たちが仕込んでいない問題も報告されます。この例のテスト計画が見落としていた、RFC-006 の基準です。
+
+- **エージェントで:** コマンドがチェックを実行し、書いた内容を記録します。変更は読み直した後にだけ受け入れるよう指示されています。`--impact FR-3` は、要求を変更する*前に*、それに依存するものをすべて一覧にします。`/manage-changes` はこの一覧から始めます。
+- **CI で:** 仕様だけを変えて残りを忘れた pull request を、1 ステップで失敗させます。
+
+```yaml
+# .github/workflows/spec.yml
+on: pull_request
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nurettincoban/ai-prd-workflow@main   # またはコミットに固定
+```
+
+この考え方は、安全性が重視されるソフトウェアの要求管理ツールから借りたもので、そこでは *suspect link* と呼ばれます（[Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html) にあります）。スクリプトにわかるのは文面が変わったことだけで、その変更が重要かどうかはわかりません。それを判断するのは、あなたかエージェントです。
+
 ## 1 回の実行が生んだもの
 
 私たち自身の v2.0 のプロンプトが生成した、小さな URL 短縮サービスの仕様を使いました。完成しているように見えます。それにコマンドを実行したところ、コードがまだ存在しない段階で見つかったことのうち 3 つは次のとおりです:

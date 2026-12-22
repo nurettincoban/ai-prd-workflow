@@ -6,8 +6,8 @@ context: fork
 agent: general-purpose
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
-  version: "3.2.0"
-  checksum: "sha256:b39ce3056a801ca6f6d643b993da8c16fac1152bba56cad8ef82b8ca6d5ce9db"
+  version: "3.3.0"
+  checksum: "sha256:64b1c061efecf1d419f0acfbd31dee082df7af95088c050174b3b769c04a31c8"
 ---
 
 Target RFC ID: "$ARGUMENTS" -- if that still reads as a literal placeholder, use the RFC ID from my message instead. Substitute it for [ID] everywhere below. If no ID was given, ask which RFC to work on before doing anything else.
@@ -35,7 +35,7 @@ Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Wh
 
 The RFC's Status must be Implemented, or Reviewed when the user asks for it to be reviewed again (a new round, for example after the instructions or a predecessor changed). If it is In progress or Not started, say so and stop: there is nothing finished to review.
 
-Before assessing anything, run the project's build, typecheck, and test suite. Paste the actual output. Then verify each acceptance criterion has a test that would FAIL if the behavior regressed -- a passing suite is not evidence that the criteria are covered. Reading code cannot distinguish "this test asserts the right thing" from "this test passes," so do not judge it by reading: for each criterion, and for each property a user relies on (no data lost, no partial write, the right exit code), break the code on purpose -- delete the line, flip the condition -- run the tests, confirm one fails, and restore it. List what you broke and whether a test caught it.
+Before assessing anything, run the project's build, typecheck, and test suite. Paste the actual output. Then verify each acceptance criterion has a test that would FAIL if the behavior regressed -- a passing suite is not evidence that the criteria are covered. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it too: a FAIL that names this RFC or its code (`CODE-[ID]`) is a blocking issue, because `trace-lock.json` shows the code was built from a spec that has since changed. Do not `--accept` it yourself to make it pass, and check that criteria reworded since the last round were really rebuilt and not only accepted. Reading code cannot distinguish "this test asserts the right thing" from "this test passes," so do not judge it by reading: for each criterion, and for each property a user relies on (no data lost, no partial write, the right exit code), break the code on purpose -- delete the line, flip the condition -- run the tests, confirm one fails, and restore it. List what you broke and whether a test caught it.
 
 Then use the product as the user in PRD.md would: run its main commands or screens, read its help and error messages, and check its goals, not only the RFC's criteria. A criterion can pass while the goal it serves fails.
 

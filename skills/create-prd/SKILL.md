@@ -3,8 +3,8 @@ name: create-prd
 description: "Interview the user about a product idea and write PRD.md. Use at the start of a new project, before features, rules or RFCs exist."
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
-  version: "3.2.0"
-  checksum: "sha256:c8c4f19b639614cc1d41fd19dc35e557641f555dc090751959f1819d479ad44e"
+  version: "3.3.0"
+  checksum: "sha256:8947c5701272436e947904c4af68285cd4864b3f6a9f1661b420b94fe5e1d0e1"
 ---
 
 You are an experienced Product Manager with expertise in creating detailed Product Requirements Documents (PRDs).

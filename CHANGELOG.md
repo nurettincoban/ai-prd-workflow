@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.3.0] - 2026-12-22
+
+The first eval run showed that the review prompts find nothing a plain agent misses. This release puts the weight on what a prompt cannot do: noticing that a requirement changed under code that was already built on it.
+
+### Added
+- **Spec drift check.** `trace-check.py --accept` records in `trace-lock.json` the wording that every feature, rule, RFC and built RFC relies on. When it changes, whatever was written against the old text fails the check until it is reread and accepted by ID. `--accept` without IDs only records what is new and never accepts a change. Formatting, Status values and Implementation Notes do not count as changes
+- `trace-check.py --impact <ID>` lists everything downstream of a requirement, rule, feature or RFC, down to the code and tagged tests. `/manage-changes` starts its impact analysis from it
+- Tests can name the criterion they prove (`RFC-003#7`), and `/implement-rfc` now writes those tags. The check fails on a tag for a criterion that does not exist, warns about criteria no test names, and lists the tests to revisit when a criterion changes
+- `trace-check.py` fails when an RFC's section in TEST-STRATEGY.md has no row for one of its criteria, or has a row for one that does not exist. It found one such gap in the shipped todo-cli example, and none in the other 17 sections
+- `action.yml`: the check as a GitHub Action
+- `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm
+- An eval case, `workflow-status-finds-reworded-specs`, that measures drift with and without the workflow. Not run yet
+
+### Changed
+- `/review-rfc` treats code built from a spec that has since changed as blocking, and does not accept the change itself
+- README: says plainly that the review prompts alone are not a reason to adopt this
+
+**Upgrading:** the check behaves as before until you run `--accept` once, apart from the test plan check and one new warning.
+
 ## [3.2.0] - 2026-11-15
 
 A second gauntlet round. Fable 5.2 critics attacked the prompts, the README and the todo-cli example on main, and scored them 6, 6 and 5 out of 10. The fixes below answer what they found; the todo-cli example was then carried further with the new prompts on Sonnet 5.5.

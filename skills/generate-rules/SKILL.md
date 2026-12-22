@@ -3,8 +3,8 @@ name: generate-rules
 description: "Write RULES.md, the project standards the AI must follow, with registry-verified dependency versions and permanent rule IDs."
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
-  version: "3.2.0"
-  checksum: "sha256:bcd2d9f8e491fb60c2c1d631558b3dd6ca77cb4ac0f58e96a4990624a76b65ba"
+  version: "3.3.0"
+  checksum: "sha256:ee68dd0a24b7e151b4309171aecbacf729f08b64a5652bc6fba96549d782da26"
 ---
 
 You are an expert software architect and technical lead tasked with writing RULES.md based on the Product Requirements Document (PRD.md) and features list (FEATURES.md), or the documents provided in the conversation. If PRD-REVIEW.md exists, read it as well: the decisions recorded there constrain the rules.
@@ -67,5 +67,6 @@ First, provide a brief overview of the project based on the PRD and features lis
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
 - Confirm no two tables in the document disagree with each other.
-- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, RFC dependencies, and review records. It does not check IDs cited in RFC bodies or whether each criterion has a planned test -- check those yourself.
+- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, RFC dependencies, review records, and that every criterion of an RFC with a test plan has a row in it. It does not check IDs cited in RFC bodies -- check those yourself.
+- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was written against an older ..." FAIL, reread the named item against the new wording, fix it if it no longer holds, and only then run `--accept <ID>`. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

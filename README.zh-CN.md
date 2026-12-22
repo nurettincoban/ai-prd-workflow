@@ -27,6 +27,45 @@ AI 编程代理很擅长写代码，却不太擅长决定该做什么、记住�
 
 每一步都会写出一个 markdown 文件，供下一步读取，因此决策不会随着聊天会话结束而丢失；还有一个脚本会检查这些文件之间是否仍然一致。无需学习 CLI，无需引入框架，没有厂商锁定：这些命令只是普通的提示词，以技能（skills）的形式安装到 Claude Code、Codex、Copilot、Cursor、Gemini CLI、OpenCode 和 Devin 中。
 
+## 代码写完之后，规格又变了
+
+有人改了 PRD 里的一行：把已完成的任务再次标记为完成，以前没问题，现在算错误。什么都没有坏：所有 ID 依然有效，测试依然通过，而代码的行为已经和规格相反。下一个代理先打开哪个文件，就相信哪个文件。
+
+这件事靠提示词解决不了，所以交给脚本。`trace-check.py` 会把每份文档当初依据的文字记录在 `trace-lock.json` 里，这个文件需要提交到仓库。文字一旦改动，建立在旧文字之上的内容都会检查失败，直到有人重新读过：
+
+```
+FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
+      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+```
+
+`CODE-003` 指根据 RFC-003 写出的代码。如果测试标注了它所证明的验收标准（`RFC-003#7`），标准改动时还会列出需要重新检查的测试。可以在已完成的示例上试一试，只需要 Python，不需要模型，也不需要 API 密钥：
+
+```bash
+git clone https://github.com/nurettincoban/ai-prd-workflow.git
+cp -r ai-prd-workflow/examples/todo-cli td && cd td
+python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    # 记录项目当前的状态
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
+python3 ../ai-prd-workflow/scripts/trace-check.py .             # 查看这次改动影响到哪里
+```
+
+第二次运行还会报告一个并非我们埋下的问题：示例的测试计划漏掉了 RFC-006 的一条标准。
+
+- **在代理中：** 各命令会运行这项检查、记录自己写下的内容，并被要求只有在重新读过之后才接受改动。`--impact FR-3` 会在你修改某条需求*之前*列出所有依赖它的内容，`/manage-changes` 就从这份清单开始。
+- **在 CI 中：** 只需一步，就能让只改了规格、忘了其余部分的 pull request 失败。
+
+```yaml
+# .github/workflows/spec.yml
+on: pull_request
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nurettincoban/ai-prd-workflow@main   # 或固定到某个提交
+```
+
+这个想法来自安全关键软件所用的需求管理工具，在那里叫 *suspect link*（[Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html) 就有）。脚本只能看出文字变了，看不出这个改动是否重要：这一点仍由你或你的代理判断。
+
 ## 一次运行的产出
 
 我们拿了一个小型短链接服务的规格，它是由我们自己的 v2.0 提示词生成的，看起来已经完成。我们对它运行了这些命令，在任何代码出现之前，它们发现的问题中有这三件：

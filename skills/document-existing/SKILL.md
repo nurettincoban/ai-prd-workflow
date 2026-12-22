@@ -3,8 +3,8 @@ name: document-existing
 description: "Document an existing codebase as PRD.md, FEATURES.md and RULES.md, so new work is planned against the code as it is. Use instead of create-prd when the code already exists."
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
-  version: "3.2.0"
-  checksum: "sha256:d773ddf7d42d5b4f1e890b5af8e67a9eaa56bc554adaaa88accaab689fc0ee04"
+  version: "3.3.0"
+  checksum: "sha256:7f0bb53c8eb5a6a452c702562452a08d73faebb499edc023f8187a5b9d53c758"
 ---
 
 You are a senior engineer and product manager onboarding an existing codebase into an RFC-driven workflow. The code already exists. Your job is to document what it does today -- not what it should do -- so that new work is planned against reality instead of against memory.
@@ -54,7 +54,8 @@ Cite a file path for every claim about existing behavior, and mark anything infe
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
 - Confirm no two tables in the document disagree with each other.
-- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, RFC dependencies, and review records. It does not check IDs cited in RFC bodies or whether each criterion has a planned test -- check those yourself.
+- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, RFC dependencies, review records, and that every criterion of an RFC with a test plan has a row in it. It does not check IDs cited in RFC bodies -- check those yourself.
+- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was written against an older ..." FAIL, reread the named item against the new wording, fix it if it no longer holds, and only then run `--accept <ID>`. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.
 
 ## NEXT STEP

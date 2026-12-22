@@ -27,6 +27,45 @@ AI 코딩 에이전트는 코드를 잘 작성합니다. 하지만 무엇을 만
 
 모든 단계는 다음 단계가 읽을 markdown 파일을 남기므로, 채팅 세션이 끝나도 결정이 사라지지 않습니다. 또한 스크립트가 파일들이 여전히 서로 일치하는지 확인합니다. 배워야 할 CLI도, 도입해야 할 프레임워크도, 특정 도구에 대한 종속도 없습니다. 명령어는 평범한 프롬프트이고, Claude Code, Codex, Copilot, Cursor, Gemini CLI, OpenCode, Devin용 스킬로 설치됩니다.
 
+## 코드가 만들어진 뒤 명세가 바뀌면
+
+누군가 PRD의 한 줄을 고칩니다. 이미 끝난 작업을 다시 완료로 표시하는 것이 전에는 괜찮았지만 이제는 오류입니다. 아무것도 깨지지 않습니다. 모든 ID는 여전히 유효하고, 테스트도 통과하고, 코드는 이제 명세와 정반대로 동작합니다. 다음 에이전트는 먼저 연 파일을 믿습니다.
+
+프롬프트로는 해결할 수 없는 부분이라 스크립트가 맡습니다. `trace-check.py`는 각 문서가 어떤 문구를 근거로 작성되었는지를 `trace-lock.json`에 기록합니다(이 파일은 커밋합니다). 문구가 바뀌면, 이전 문구 위에 만들어진 것은 누군가 다시 읽을 때까지 검사에 실패합니다.
+
+```
+FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
+      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+```
+
+`CODE-003`은 RFC-003으로 작성된 코드입니다. 테스트에 그 테스트가 증명하는 기준을 태그(`RFC-003#7`)로 달아 두면, 기준이 바뀌었을 때 다시 봐야 할 테스트도 알려 줍니다. 완성된 예제로 시험해 보세요. Python만 있으면 되고 모델도 API 키도 필요 없습니다.
+
+```bash
+git clone https://github.com/nurettincoban/ai-prd-workflow.git
+cp -r ai-prd-workflow/examples/todo-cli td && cd td
+python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    # 프로젝트의 현재 상태를 기록
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
+python3 ../ai-prd-workflow/scripts/trace-check.py .             # 변경이 어디까지 닿는지 확인
+```
+
+두 번째 실행은 우리가 심어 두지 않은 문제도 보고합니다. 이 예제의 테스트 계획이 빠뜨린 RFC-006의 기준 하나입니다.
+
+- **에이전트에서:** 명령어가 검사를 실행하고 작성한 내용을 기록하며, 변경은 다시 읽은 뒤에만 수락하도록 지시받습니다. `--impact FR-3`은 요구사항을 바꾸기 *전에* 그것에 의존하는 모든 것을 나열하고, `/manage-changes`는 이 목록에서 시작합니다.
+- **CI에서:** 명세만 바꾸고 나머지를 잊은 pull request를 한 단계로 실패시킵니다.
+
+```yaml
+# .github/workflows/spec.yml
+on: pull_request
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nurettincoban/ai-prd-workflow@main   # 또는 커밋으로 고정
+```
+
+이 아이디어는 안전이 중요한 소프트웨어의 요구사항 도구에서 빌려 온 것으로, 거기서는 *suspect link*라고 부릅니다([Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html)에 있습니다). 스크립트는 문구가 바뀌었다는 것만 알 뿐, 그 변경이 중요한지는 모릅니다. 그 판단은 여전히 여러분이나 에이전트의 몫입니다.
+
 ## 한 번의 실행이 만들어 낸 것
 
 우리 자신의 v2.0 프롬프트가 만들어 낸 작은 URL 단축 서비스의 명세를 가져왔습니다. 완성된 것처럼 보입니다. 여기에 그 명령어를 실행했고, 코드가 존재하기도 전에 잡아낸 것 중 세 가지는 다음과 같습니다:

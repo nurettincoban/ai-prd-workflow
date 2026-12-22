@@ -27,6 +27,45 @@ Los agentes de programación con IA escriben buen código. Se les da peor decidi
 
 Cada paso escribe un archivo markdown que lee el siguiente, así que las decisiones sobreviven a la sesión de chat. Un script comprueba que los archivos siguen siendo coherentes entre sí. Sin CLI que aprender, sin framework que adoptar, sin dependencia de ninguna herramienta: los comandos son prompts normales, instalados como skills para Claude Code, Codex, Copilot, Cursor, Gemini CLI, OpenCode y Devin.
 
+## Cuando la especificación cambia después de escribir el código
+
+Alguien cambia una línea del PRD: volver a marcar como hecha una tarea terminada antes estaba permitido y ahora es un error. Nada se rompe. Todos los ID siguen existiendo, las pruebas siguen pasando y el código hace ahora lo contrario de lo que dice la especificación. El siguiente agente se cree el primer archivo que abra.
+
+Un prompt no puede arreglar esto, así que lo hace un script. `trace-check.py` registra en qué texto se basó cada documento, en un `trace-lock.json` que se guarda en el repositorio. Cuando el texto cambia, todo lo construido sobre el anterior falla la comprobación hasta que alguien lo relee:
+
+```
+FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
+      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+```
+
+`CODE-003` es el código escrito a partir de RFC-003. Si sus pruebas llevan la etiqueta del criterio que demuestran (`RFC-003#7`), un criterio modificado indica también qué pruebas hay que revisar. Pruébalo con el ejemplo terminado. Solo necesita Python, sin modelo ni clave de API:
+
+```bash
+git clone https://github.com/nurettincoban/ai-prd-workflow.git
+cp -r ai-prd-workflow/examples/todo-cli td && cd td
+python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    # registra el proyecto tal como está
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
+python3 ../ai-prd-workflow/scripts/trace-check.py .             # muestra hasta dónde llega el cambio
+```
+
+La segunda ejecución informa además de un problema que no pusimos nosotros: un criterio de RFC-006 que el plan de pruebas del ejemplo pasó por alto.
+
+- **En tu agente:** los comandos ejecutan la comprobación, registran lo que escriben y tienen la instrucción de aceptar un cambio solo después de releer. `--impact FR-3` enumera todo lo que depende de un requisito *antes* de cambiarlo, y `/manage-changes` parte de esa lista.
+- **En CI:** un solo paso hace fallar el pull request que cambia la especificación y olvida el resto.
+
+```yaml
+# .github/workflows/spec.yml
+on: pull_request
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nurettincoban/ai-prd-workflow@main   # o fija un commit
+```
+
+La idea viene de las herramientas de requisitos para software crítico, donde se llama *suspect link* ([Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html) la tiene). El script ve que el texto ha cambiado, no si el cambio importa: eso lo decidís tú o tu agente.
+
 ## Lo que produjo una ejecución
 
 Tomamos la especificación de un pequeño acortador de URL que habían producido nuestros propios prompts de la v2.0. Parece terminada. Ejecutamos sobre ella los comandos, y tres de las cosas que detectaron antes de que existiera código fueron:
