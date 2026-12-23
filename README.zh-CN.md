@@ -34,8 +34,10 @@ AI 编程代理很擅长写代码，却不太擅长决定该做什么、记住�
 这件事靠提示词解决不了，所以交给脚本。`trace-check.py` 会把每份文档当初依据的文字记录在 `trace-lock.json` 里，这个文件需要提交到仓库。文字一旦改动，建立在旧文字之上的内容都会检查失败，直到有人重新读过：
 
 ```
-FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
-      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: CODE-003, RFC-003, TESTS-003
 ```
 
 `CODE-003` 指根据 RFC-003 写出的代码。如果测试标注了它所证明的验收标准（`RFC-003#7`），标准改动时还会列出需要重新检查的测试。可以在已完成的示例上试一试，只需要 Python，不需要模型，也不需要 API 密钥：

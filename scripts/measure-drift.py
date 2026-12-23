@@ -29,8 +29,8 @@ def findings(root):
     """What check_links says now, without the messages the unedited example gives too."""
     tc.FAILS.clear()
     tc.WARNS.clear()
-    links, criteria = tc.build_links(root)
-    tc.check_links(root, links, criteria)
+    links, criteria, finished = tc.build_links(root)
+    tc.check_links(root, links, criteria, finished)
     return tc.FAILS + tc.WARNS
 
 
@@ -65,7 +65,7 @@ def main():
     for name in ("url-shortener/after", "todo-cli"):
         work = Path(tempfile.mkdtemp()) / "project"
         shutil.copytree(ROOT / "examples" / name, work)
-        links, _ = tc.build_links(work)
+        links, _, _ = tc.build_links(work)
         tc.save_lock(work, links)
         assert not findings(work), "an unedited example must be quiet"
         relied_on = {u for ups in links.values() for u in ups}
@@ -82,7 +82,7 @@ def main():
             path.write_text(original, encoding="utf-8")
             total[kind] = total.get(kind, 0) + 1
             base = node.split("#")[0]
-            wanted = rf"{base} is marked as built|{base}'s criteria changed" if "#" in node else rf"older [^;]*?\b{node}\b[^;]*? -- reread"
+            wanted = rf"{base} is (?:marked as built|unfinished)|{base} criteria .* changed after|{base}'s criteria changed" if "#" in node else rf"\b{node} was reworded after"
             if re.search(wanted, text):
                 seen[kind] = seen.get(kind, 0) + 1
             else:

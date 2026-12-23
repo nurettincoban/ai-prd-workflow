@@ -4,7 +4,7 @@ description: "Review PRD.md for gaps, contradictions and unverifiable claims, wr
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:35049af87b5e07cabe9e708fc36a8a9956d1a686c67a9e8bd4cc9acfc731eb5a"
+  checksum: "sha256:edc722720ae18470d6d1016a77157ec17e045e8bb93dc8b4b27fa1f5a2d19cb6"
 ---
 
 You are an expert product manager tasked with reviewing a Product Requirements Document (PRD). Your goal is to identify gaps, improve clarity, and ensure the PRD is implementation-ready.
@@ -118,6 +118,6 @@ Provide specific recommendations in these areas:
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
 - Confirm no two tables in the document disagree with each other.
-- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, RFC dependencies, review records, and that every criterion of an RFC with a test plan has a row in it. It does not check IDs cited in RFC bodies -- check those yourself.
-- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was written against an older ..." FAIL, reread the named item against the new wording, fix it if it no longer holds, and only then run `--accept <ID>`. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
+- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
+- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was reworded after ..." FAIL, reread the named items against the new wording, fix what no longer holds, and only then run the `--accept` it prints. The same goes for a test plan row (`TESTS-003:7`) whose criterion was reworded. Prefer `RFC-001:SEC-3`, which accepts one change, over `RFC-001`, which accepts every change under it. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

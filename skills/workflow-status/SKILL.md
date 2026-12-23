@@ -4,7 +4,7 @@ description: "Report which workflow artifacts exist, which RFCs are implemented 
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:0a6a8f19310d51ae77199be2e189a42ff7c053fa40fb9c533aeb8c8ff35b3c82"
+  checksum: "sha256:e42308b56ee1455f9e9120d0e7500de09ff33078cbf0dcf0202e4d00dab9d797"
 ---
 
 You are guiding a project through an RFC-driven development workflow with these stages:
@@ -25,7 +25,7 @@ You are guiding a project through an RFC-driven development workflow with these 
 
 Stage 6 comes before stage 7 deliberately: a test plan written after the code is a coverage audit, not a plan.
 
-Inspect the current project to determine workflow progress. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project first (`python3 <path>/trace-check.py .`): it checks IDs, coverage, RFC dependencies and review records mechanically, and its FAIL lines belong in your Inconsistencies section. A "was written against an older ..." line comes from `trace-lock.json` and means a requirement, rule or feature was reworded after something was built on it: read both and say whether the item still holds or what has to be redone. Do not run `--accept`: this command only reports.
+Inspect the current project to determine workflow progress. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project first (`python3 <path>/trace-check.py .`): it checks IDs, coverage, RFC dependencies and review records mechanically, and its FAIL lines belong in your Inconsistencies section. A "was reworded after ..." line comes from `trace-lock.json` and shows a requirement, rule or feature before and after an edit: say whether the meaning changed, and if so what has to be redone. Read its WARN lines too, and do not stop at its list: it compares wording with earlier wording, never code with the spec, so a silent check does not show that the code does what the documents say. Do not run `--accept`: this command only reports.
 
 1. Which artifacts exist: PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCS.md, RFCs/ folder, TEST-STRATEGY.md, reviews/, changes/?
 2. Which RFCs are implemented? Start from the Status column in RFCS.md, which `/implement-rfc`, `/review-rfc` and `/manage-changes` keep current, then verify it: spot-check the acceptance criteria of every RFC it marks Implemented or Reviewed against the actual code, and report any status the code does not support. Do not assume an RFC is done just because code exists, or because the column says so.

@@ -328,9 +328,10 @@ class SpecDriftTest(unittest.TestCase):
         edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
         code, out = run(root)
         self.assertEqual(code, 1, out)
-        self.assertIn("FAIL  F1 was written against an older FR-1", out)
-        self.assertIn("relies on it: RFC-001, CODE-001, RFC-002", out)
-        self.assertNotIn("F2 was written", out)
+        self.assertIn("FAIL  FR-1 was reworded after F1 was", out)
+        self.assertIn("built on that: CODE-001, RFC-001", out)
+        self.assertIn("now: - FR-1: Create a short link that expires", out)
+        self.assertNotIn("FR-2 was", out)
         # The feature is reread and still right: nothing further down is suspect.
         self.assertEqual(run(root, "--accept", "F1")[0], 0)
         self.assertEqual(run(root)[0], 0, run(root)[1])
@@ -342,14 +343,13 @@ class SpecDriftTest(unittest.TestCase):
         run(root, "--accept", "F1")
         code, out = run(root)
         self.assertEqual(code, 1, out)
-        self.assertIn("FAIL  RFC-001 was written against an older F1", out)
+        self.assertIn("FAIL  F1 was reworded after RFC-001 was", out)
 
     def test_a_reworded_rule_fails_every_rfc_that_cites_it(self):
         root = built_project()
         edit(root, "RULES.md", "Validate all input", "Validate and log all input")
         out = run(root)[1]
-        self.assertIn("RFC-001 was written against an older SEC-1", out)
-        self.assertIn("RFC-002 was written against an older SEC-1", out)
+        self.assertIn("SEC-1 was reworded after RFC-001, RFC-002 were", out)
 
     def test_a_rule_cited_only_in_a_criterion_counts(self):
         files = dict(CLEAN)
@@ -358,7 +358,7 @@ class SpecDriftTest(unittest.TestCase):
         root = project(files)
         run(root, "--accept")
         edit(root, "RULES.md", "Files are private", "Files are public")
-        self.assertIn("RFC-001 was written against an older SEC-2", run(root)[1])
+        self.assertIn("SEC-2 was reworded after RFC-001 was", run(root)[1])
 
     def test_a_criterion_changed_under_built_code_names_the_tests(self):
         root = built_project()
@@ -375,7 +375,142 @@ class SpecDriftTest(unittest.TestCase):
         edit(root, "RFCS.md", "Spec changed", "Implemented")
         self.assertIn("criteria 2 changed", run(root)[1])
         self.assertEqual(run(root, "--accept", "CODE-001", "RFC-002")[0], 0)
+        self.assertIn("RFC-001 criteria 2 changed after their rows in TEST-STRATEGY.md", run(root)[1])
+        self.assertEqual(run(root, "--accept", "TESTS-001:2")[0], 0)
         self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_unfinished_code_is_a_warning_and_not_silence(self):
+        # Agents that trusted a silent check missed a criterion reworded under an RFC still in progress.
+        files = {p: (built_project() / p).read_text(encoding="utf-8") for p in ("RFCs/RFC-001-Core.md", "TEST-STRATEGY.md")}
+        root = project({**CLEAN, **files, "RFCS.md": CLEAN["RFCS.md"].replace("Reviewed -- PASS", "In progress")})
+        run(root, "--accept")
+        edit(root, "RFCs/RFC-001-Core.md", "returns 201", "returns 200")
+        run(root, "--accept", "TESTS-001")
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN  RFC-001 is unfinished, and criteria 1 changed", out)
+
+    def test_accepting_one_change_leaves_the_other_failing(self):
+        root = built_project()
+        edit(root, "RULES.md", "Validate all input", "Validate no input")
+        edit(root, "RULES.md", "Layered architecture", "Layered design")
+        self.assertIn("--accept RFC-001:ARCH-1", run(root)[1])
+        run(root, "--accept", "RFC-001:ARCH-1")
+        out = run(root)[1]
+        self.assertNotIn("ARCH-1 was reworded", out)
+        self.assertIn("SEC-1 was reworded after RFC-001, RFC-002 were", out)
+        self.assertIn("accepted RFC-001: SEC-1", run(root, "--accept", "RFC-001")[1])
+
+    def test_a_criterion_reworded_before_any_code_fails_its_test_plan_row(self):
+        files = {p: (built_project() / p).read_text(encoding="utf-8") for p in ("RFCs/RFC-001-Core.md", "TEST-STRATEGY.md")}
+        root = project({**CLEAN, **files, "RFCS.md": CLEAN["RFCS.md"].replace("Reviewed -- PASS", "Not started")})
+        run(root, "--accept")
+        edit(root, "RFCs/RFC-001-Core.md", "returns 201", "returns 200")
+        code, out = run(root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("then --accept TESTS-001:1", out)
+        self.assertIn("now: A valid URL returns 200 with a code", out)
+
+    def test_an_undefined_requirement_fails_wherever_it_is_cited(self):
+        for name, old in (("PRD.md", "# PRD\n"), ("RULES.md", "# Rules\n"), ("RFCs/RFC-001-Core.md", "# RFC-001: Core\n")):
+            root = built_project()
+            edit(root, name, old, old + "Serves FR-99.\n")
+            code, out = run(root)
+            self.assertEqual(code, 1, out)
+            self.assertIn("cites FR-99, which PRD.md does not define", out)
+
+    def test_a_rule_prefix_that_means_something_else_fails(self):
+        for prefix in ("CODE", "TESTS", "RFC", "FR"):
+            root = built_project()
+            edit(root, "RULES.md", "# Rules\n", f"# Rules\n- **{prefix}-1**: No global state\n")
+            edit(root, "RFCs/RFC-001-Core.md", "ARCH-1, SEC-1", f"ARCH-1, SEC-1, {prefix}-1")
+            code, out = run(root)
+            self.assertEqual(code, 1, out)
+            self.assertIn(f"rule {prefix}-1 uses {prefix}-, which already means something else", out)
+            self.assertNotIn("Traceback", out)
+
+    def test_accept_before_anything_is_cited_writes_nothing(self):
+        root = project({"PRD.md": CLEAN["PRD.md"]})
+        self.assertIn("nothing to record", run(root, "--accept")[1])
+        self.assertFalse((root / "trace-lock.json").exists())
+
+    def test_one_criterion_can_be_accepted_for_the_code(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "returns 201", "returns 200")
+        edit(root, "RFCs/RFC-001-Core.md", "returns 400", "returns 422")
+        self.assertEqual(run(root, "--accept", "CODE-001:1")[0], 0)
+        self.assertIn("criteria 2 changed", run(root)[1])
+        self.assertEqual(run(root, "--accept", "CODE-001:9")[0], 2)
+
+    def test_a_dropped_citation_fails_until_confirmed(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "ARCH-1, SEC-1", "ARCH-1")
+        code, out = run(root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("RFC-001 no longer cites SEC-1", out)
+        self.assertEqual(run(root, "--accept", "RFC-001:SEC-1")[0], 0)
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_a_deleted_criterion_and_a_vanished_rfc_fail(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "1. A valid URL returns 201 with a code\n", "")
+        self.assertIn("1: deleted", run(root)[1])
+        root = built_project()
+        (root / "RFCs/RFC-002-Redirect.md").unlink()
+        self.assertIn("RFC-002 is recorded in trace-lock.json but is gone", run(root)[1])
+
+    def test_decisions_and_goals_are_followed_when_cited(self):
+        files = dict(CLEAN)
+        files["PRD.md"] += "- **D-1**: Codes are random\n- G2: Never lose a link\n"
+        files["RULES.md"] += "- **SAFE-1**: Writes are durable (D-1, G2)\n"
+        root = project(files)
+        run(root, "--accept")
+        edit(root, "PRD.md", "Codes are random", "Codes are sequential")
+        edit(root, "PRD.md", "Never lose", "Rarely lose")
+        out = run(root)[1]
+        self.assertIn("D-1 was reworded after SAFE-1 was", out)
+        self.assertIn("G2 was reworded after SAFE-1 was", out)
+
+    def test_other_ways_to_write_a_requirement(self):
+        for label, form in {
+            "bracket": "- [{}] {}", "checkbox": "- [ ] **{}**: {}", "paragraph": "**{}**: {}\n", "colon inside": "- **{}:** {}",
+            "underscore": "- __{}__: {}", "star list": "* {}: {}", "heading": "### {}: Title\n\n{}\n",
+        }.items():
+            with self.subTest(label):
+                files = dict(CLEAN)
+                files["PRD.md"] = "## Product Type\nservice\n\n## Requirements\n" + "\n".join(
+                    form.format(i, t) for i, t in (("FR-1", "Create"), ("FR-2", "Redirect"), ("NFR-1", "Fast"), ("NFR-2", "Valid"))) + "\n"
+                root = project(files)
+                run(root, "--accept")
+                self.assertIn("4 requirements", run(root)[1])
+                self.assertEqual(run(root)[0], 0, run(root)[1])
+                edit(root, "PRD.md", "Create", "Create twice")
+                out = run(root)[1]
+                self.assertIn("FR-1 was reworded after F1 was", out)
+                self.assertNotIn("FR-2 was", out)
+
+    def test_other_ways_to_write_criteria(self):
+        for label, body in {
+            "bold number": "**1.** A works\n\n**2.** B", "AC bullets": "- **AC-1**: A works\n- **AC-2**: B", "AC dash": "- AC-1 \u2013 A works\n- AC-2 \u2013 B",
+            "checkbox": "- [ ] 1. A works\n- [ ] 2. B", "table": "| # | Criterion |\n|---|---|\n| 1 | A works |\n| 2 | B |",
+            "indented": "  1. A works\n  2. B", "second paragraph": "1. A\n\n   It works\n2. B",
+            "code block": "1. A prints\n```\n# 2. it works\n```\n2. B", "nested list": "1. A\n   1. it works\n   2. x\n2. B",
+        }.items():
+            with self.subTest(label):
+                files = dict(CLEAN)
+                files["RFCs/RFC-001-Core.md"] += "\n## Acceptance Criteria\n\n" + body + "\n\n## Notes\n1. not a criterion\n"
+                root = project(files)
+                run(root, "--accept")
+                self.assertEqual(run(root)[0], 0, run(root)[1])
+                edit(root, "RFCs/RFC-001-Core.md", "works", "fails")
+                self.assertIn("criteria 1 changed", run(root)[1])
+
+    def test_criteria_it_cannot_follow_are_reported(self):
+        files = dict(CLEAN)
+        files["RFCs/RFC-001-Core.md"] += "\n## Acceptance Criteria\n\n- A valid URL works\n"
+        self.assertIn("no numbered acceptance criteria found", run(project(files))[1])
+        files["RFCs/RFC-001-Core.md"] = CLEAN["RFCs/RFC-001-Core.md"] + "\n## Acceptance Criteria\n\n### F1\n1. A\n### F2\n1. B\n"
+        self.assertIn("two criteria are numbered 1", run(project(files))[1])
 
     def test_a_criterion_added_to_built_code_is_a_change(self):
         root = built_project()
@@ -400,7 +535,7 @@ class SpecDriftTest(unittest.TestCase):
         root = project(files)
         run(root, "--accept")
         edit(root, "FEATURES.md", "quietly", "loudly")
-        self.assertIn("RFC-001 was written against an older F1", run(root)[1])
+        self.assertIn("F1 was reworded after RFC-001 was", run(root)[1])
 
     def test_accept_without_ids_never_accepts_a_change(self):
         root = built_project()
@@ -439,7 +574,7 @@ class SpecDriftTest(unittest.TestCase):
         before = (root / "trace-lock.json").read_text()
         code, out = run(root, "--impact", "FR-1")
         self.assertEqual(code, 0, out)
-        self.assertIn("FR-1: F1, RFC-001, CODE-001, RFC-002", out)
+        self.assertIn("FR-1: F1, RFC-001, CODE-001, TESTS-001\n  only through an RFC that builds on another: RFC-002", out)
         self.assertIn("tests: tests/test_core.py", out)
         self.assertEqual((root / "trace-lock.json").read_text(), before)
 

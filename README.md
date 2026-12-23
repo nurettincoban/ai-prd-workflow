@@ -31,11 +31,13 @@ Someone rewords one line of the PRD: marking a finished task done again used to 
 This is the part a prompt cannot fix, so a script does it. `trace-check.py` records what each document was written against, in a `trace-lock.json` you commit. When the wording changes, whatever was built on the old text fails the check until someone rereads it:
 
 ```
-FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
-      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: CODE-003, RFC-003, TESTS-003
 ```
 
-`CODE-003` is the code built from RFC-003. If its tests are tagged with the criterion they prove (`RFC-003#7`), a reworded criterion also names the tests to revisit. Try it on the finished example. It needs Python and nothing else, no model and no API key:
+`CLI-3` is a rule and `F8` a feature that cite FR-3. `CODE-003` is the code built from RFC-003, and `TESTS-003` its part of the test plan. If the tests are tagged with the criterion they prove (`RFC-003#7`), a reworded criterion also names the tests to revisit. Try it on the finished example. It needs Python and nothing else, no model and no API key:
 
 ```bash
 git clone https://github.com/nurettincoban/ai-prd-workflow.git
@@ -62,6 +64,8 @@ jobs:
 ```
 
 The idea is borrowed from requirements tools for safety-critical software, where it is called a *suspect link* ([Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html) has it). It sees that wording changed, not whether the change matters: you or your agent still decide that.
+
+A capable agent that is told to reread everything finds such changes without the script, and in [our comparison](evals/README.md#does-the-drift-check-help-an-agent) did so just as often. The script is for the times nobody asks: it runs on every commit, costs no tokens, gives the same answer each time, and still knows the old wording after a squash.
 
 ## What one run produced
 
@@ -206,7 +210,7 @@ Everything in this section that you can check, you can check here:
 - **[The url-shortener example](examples/url-shortener/)** — the v2.0 spec, the problems we found in it by hand, and a full run of the 3.1.0 commands on it (the prompts have changed since; the example says how). Fresh-context runs that never saw our list found 10 of 10 PRD problems (`/verify-prd`) and 11 of 13 cross-document problems in three of three `/workflow-status` runs, plus several we had missed. Cold reads by a second model, run by hand in this example, found over 150 places where the generated RFCs would have made an implementer guess; the [reports](examples/url-shortener/cold-reads/) are there too. Apart from the three `/workflow-status` runs, these are single runs of one model.
 - **[The todo-cli example](examples/todo-cli/)** — a ten-line idea for a terminal to-do list, taken all the way to reviewed code and 91 passing tests, every step on Claude Sonnet 5.5 with nobody answering questions. It shows what the reviews sent back and why, the one decision the run made on the user's behalf, and an outside critic's bug report taken through `/manage-changes`: the bugs went back to their RFCs, and the four changes to what `td` should do wait for the user.
 - **[The eval suite](evals/)** — runs the same checks with and without the workflow, on your own account, so you can measure the difference yourself. It grades the ten PRD problems and seven of the thirteen cross-document ones, the ones a regular expression can recognize reliably. [Our run](evals/README.md#results) found no difference on the PRD review or on keeping IDs, because a plain agent did as well. It found a small one on the cross-document check, 0.81 against 0.71 over three runs each. So do not adopt this for the review prompts alone: a good model reviews a PRD without them. What it adds is the written record and the check on it.
-- **[The spec drift check](scripts/measure-drift.py)** — needs no model, so it can be tested exhaustively. Rewording each of the 501 lines in the two examples that something else relies on, one at a time, was flagged 501 times, and edits that only change formatting were flagged 0 times. That shows the script reads these documents correctly. It does not show how often real projects drift, or how well an agent repairs what is flagged; the new [`workflow-status-finds-reworded-specs`](evals/) case is there to measure that, and nobody has run it yet.
+- **[The spec drift check](scripts/measure-drift.py)** — needs no model, so it can be tested exhaustively. Rewording each of the 501 lines in the two examples that something else relies on, one at a time, was flagged 501 times, and edits that only change formatting were flagged 0 times. That shows the script reads these documents correctly. It does not show how often real projects drift. It also does not make an agent better at finding drift when asked: in [18 runs](evals/README.md#does-the-drift-check-help-an-agent), agents without the script found every changed requirement too.
 
 <p align="center">
   <img src=".github/demo-workflow-status.svg" width="860" alt="/workflow-status auditing the v2.0 example: the traceability check fails because F7 has no RFC and RFCS.md is missing, then reading the documents against each other finds 20 inconsistencies, such as no RFC building the UI and HTTP 301 caching breaking click counts">

@@ -31,6 +31,22 @@ What this says:
 
 `workflow-status-finds-reworded-specs` was added in 3.3.0 to cover both gaps. **It has not been run yet**, so there is no number for it, good or bad. Both arms get Bash and the same git history and the same `trace-lock.json`; only the plugin arm has the script that reads it.
 
+## Does the drift check help an agent?
+
+Asked directly, no. This comparison ran on 2026-12-22 with subagents inside Claude Code, on Claude Sonnet, and not with `claude plugin eval`, so treat it as a different and weaker kind of evidence than the table above. One group had the project and a plain question ("which documents and code no longer match PRD.md and RULES.md?"). The other also had `/workflow-status`, `trace-check.py` and a recorded `trace-lock.json`. Each fixture got eight rewordings that change the meaning and eight that do not. Three runs per group.
+
+| Fixture | Plain agent, meaningful changes found | With the workflow |
+|---|---|---|
+| todo-cli, the edits visible in git history | 8, 8, 8 of 8 | 8, 8, 8 |
+| todo-cli, history squashed into one commit | 8, 8, 8 | 8, 7, 7 |
+| url-shortener (373 KB of documents), squashed | 8, 8, 8 | 8, 8, 8 |
+
+- **The script did not make agents find more.** Given the whole project and the right question, they compare values across documents by themselves.
+- **On the squashed todo-cli it made two of three runs worse.** The script said nothing about an RFC that was still In progress, and the agents took its silence as an answer. It now warns about unfinished RFCs, and `/workflow-status` tells the agent not to stop at its list. We have not rerun the comparison since.
+- **What the runs with it had that the others did not:** the old wording of each change, when git no longer had it, and an explicit list of the rewordings that changed nothing.
+
+So the reason to use the check is not a smarter agent. It is that nobody has to ask: it runs on every commit without a model.
+
 ## Running it
 
 You need Claude Code 2.1.269 or later. From the repository root:

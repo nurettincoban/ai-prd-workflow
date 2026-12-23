@@ -34,8 +34,10 @@ Alguien cambia una línea del PRD: volver a marcar como hecha una tarea terminad
 Un prompt no puede arreglar esto, así que lo hace un script. `trace-check.py` registra en qué texto se basó cada documento, en un `trace-lock.json` que se guarda en el repositorio. Cuando el texto cambia, todo lo construido sobre el anterior falla la comprobación hasta que alguien lo relee:
 
 ```
-FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
-      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: CODE-003, RFC-003, TESTS-003
 ```
 
 `CODE-003` es el código escrito a partir de RFC-003. Si sus pruebas llevan la etiqueta del criterio que demuestran (`RFC-003#7`), un criterio modificado indica también qué pruebas hay que revisar. Pruébalo con el ejemplo terminado. Solo necesita Python, sin modelo ni clave de API:

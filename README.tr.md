@@ -34,8 +34,10 @@ Biri PRD'de tek bir satırı değiştirir: bitmiş bir görevi yeniden "bitti" y
 Bir prompt bunu çözemez; bu yüzden işi bir betik yapar. `trace-check.py`, her dokümanın hangi metne dayanarak yazıldığını commit'lediğiniz `trace-lock.json` dosyasına kaydeder. Metin değiştiğinde, eski metnin üzerine kurulan her şey, biri onu yeniden okuyana kadar kontrolden geçemez:
 
 ```
-FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
-      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: CODE-003, RFC-003, TESTS-003
 ```
 
 `CODE-003`, RFC-003'ten yazılan koddur. Testler kanıtladıkları kriterle etiketlenmişse (`RFC-003#7`), değişen bir kriter hangi testlere yeniden bakılacağını da söyler. Bitmiş örnekte deneyin. Yalnızca Python gerekir; model ya da API anahtarı gerekmez:

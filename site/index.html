@@ -305,8 +305,10 @@ curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/
     <div class="wrap">
       <h2>The spec changed. Does your code know?</h2>
       <p class="section-lede">Someone rewords one line of the PRD after the code is built. Every ID still resolves and the tests still pass, but the code now does the opposite of what the spec says. A script records what each document and each piece of code was written against, and fails when that wording changes.</p>
-      <pre class="code">FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
-      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)</pre>
+      <pre class="code">FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: CODE-003, RFC-003, TESTS-003</pre>
       <p>It runs inside the commands and as a GitHub Action, needs only Python, and makes no model calls. <a href="https://github.com/nurettincoban/ai-prd-workflow#when-the-spec-changes-after-the-code-is-built">Try it on the finished example</a>.</p>
     </div>
   </section>

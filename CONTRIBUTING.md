@@ -88,11 +88,13 @@ Every one of those has shipped as a real bug: a review record no command produce
 
 ## Spec Drift
 
-`trace-lock.json` holds a fingerprint of every requirement, rule, feature and criterion that something else relies on. Three rules keep it worth having:
+`trace-lock.json` holds the wording, and a fingerprint of it, of every requirement, rule, feature and criterion that something else relies on. These rules keep it worth having:
 
 - **`--accept` without IDs never accepts a change**, only links nobody recorded yet. Do not add a flag that accepts everything: an agent told to "fix every FAIL" would use it.
 - **Formatting, Status values and Implementation Notes are not changes.** A check that fails on a reflowed paragraph gets switched off.
-- **An RFC whose predecessor changed is a warning, not a failure.** Most RFCs use a small part of a predecessor.
+- **Accept one change at a time.** `RFC-001:SEC-3` accepts one change for one document. A plain `RFC-001` accepts everything under it and prints what that was.
+- **Silence must mean "nothing changed".** Agents trust a quiet check: in one comparison they missed a change only because the script said nothing about an unfinished RFC. What it cannot read, or does not fail on, it reports as a warning.
+- **An RFC whose predecessor changed is a warning, not a failure.** Most RFCs use a small part of a predecessor. So is a criterion that changed under an RFC still being built.
 
 `python3 scripts/measure-drift.py` rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm. Run it after touching the parsing in `trace-check.py`.
 

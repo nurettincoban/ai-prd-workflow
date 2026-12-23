@@ -34,8 +34,10 @@ AI 코딩 에이전트는 코드를 잘 작성합니다. 하지만 무엇을 만
 프롬프트로는 해결할 수 없는 부분이라 스크립트가 맡습니다. `trace-check.py`는 각 문서가 어떤 문구를 근거로 작성되었는지를 `trace-lock.json`에 기록합니다(이 파일은 커밋합니다). 문구가 바뀌면, 이전 문구 위에 만들어진 것은 누군가 다시 읽을 때까지 검사에 실패합니다.
 
 ```
-FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
-      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: CODE-003, RFC-003, TESTS-003
 ```
 
 `CODE-003`은 RFC-003으로 작성된 코드입니다. 테스트에 그 테스트가 증명하는 기준을 태그(`RFC-003#7`)로 달아 두면, 기준이 바뀌었을 때 다시 봐야 할 테스트도 알려 줍니다. 완성된 예제로 시험해 보세요. Python만 있으면 되고 모델도 API 키도 필요 없습니다.

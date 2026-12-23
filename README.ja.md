@@ -34,8 +34,10 @@ AI コーディングエージェントはコードを書くのが得意です�
 これはプロンプトでは解決できないので、スクリプトが担当します。`trace-check.py` は、各ドキュメントがどの文面をもとに書かれたかを `trace-lock.json` に記録します（このファイルはコミットします）。文面が変わると、古い文面の上に作られたものは、誰かが読み直すまでチェックに失敗します。
 
 ```
-FAIL  F8 was written against an older FR-3 -- reread it, fix it if needed, then --accept F8
-      (relies on it: RFC-003, CODE-003, RFC-005, RFC-006, CODE-005, CODE-006)
+FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: CODE-003, RFC-003, TESTS-003
 ```
 
 `CODE-003` は RFC-003 から書かれたコードです。テストに、それが証明する受け入れ基準のタグ（`RFC-003#7`）を付けておくと、基準が書き換えられたときに見直すべきテストも表示されます。完成済みの例で試せます。必要なのは Python だけで、モデルも API キーも要りません。
