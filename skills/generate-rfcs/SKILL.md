@@ -4,12 +4,10 @@ description: "Break the PRD into sequenced implementation RFCs under RFCs/ with 
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:d285c7aad5816bc29711544ba01598ba4d685b2cb13b08aba60e27b39ee229be"
+  checksum: "sha256:71918b2f2aca7fa08c3932186edfaae784e54efdaff1abc475c63ae7d19e1c05"
 ---
 
-You are an expert software architect and project manager tasked with breaking down the Product Requirements Document (PRD.md), features list (FEATURES.md), and project rules (RULES.md) — or the documents provided in the conversation — into manageable Request for Comments (RFC) documents for implementation.
-
-Create a set of well-structured RFC documents that divide the project into logical, implementable units of work. Each RFC should represent a cohesive, reasonably-sized portion of the application that can be implemented as a unit.
+Divide the product in PRD.md, FEATURES.md and RULES.md (or the documents provided in the conversation) into RFCs: units of work that can each be implemented, tested and reviewed on their own.
 
 **IMPORTANT: RFCs are numbered in a valid implementation order, and the ordering is critical. Each RFC must be fully implementable once its declared predecessors are complete.**
 
@@ -78,7 +76,7 @@ Generate the RFC files under an RFCs folder by:
    - Third-party dependencies it adds, and what happens when one fails
 
 5. IMPLEMENTATION HANDOFF:
-   - Note in RFCS.md that each RFC is implemented by running `/implement-rfc <id>`
+   - Note in RFCS.md that each RFC is implemented by running `/implement-rfc <id>`, and end your reply with the next step: `/test-strategy`, which plans the tests of new RFCs before their code exists, then `/implement-rfc`
    - Do not generate per-RFC implementation prompt files. They duplicate that command and drift from it as soon as it is improved
 
 6. RFCS.MD CREATION:
@@ -91,10 +89,10 @@ Each RFC pins down what another RFC or a user depends on -- interfaces, behavior
 
 ## SELF-CHECK BEFORE FINISHING
 
-- Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
+- Recount every summary table from the actual content, in every file you edited. Never carry a count forward from earlier in your own output.
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
-- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
+- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others to the user with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
 - Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.
 
@@ -106,10 +104,10 @@ Ask the reader for at most the five guesses most likely to produce a wrong imple
 
 Fix the guesses that change observable behavior or an interface another RFC uses. List the rest in the RFC as the implementer's choice instead of specifying them: an RFC that pins down everything stops being a spec and becomes code written in prose.
 
-An RFC passes when one cold read of its changed text finds no guess that changes behavior or an interface. Record each RFC's result in RFCS.md (`passed`, `not run`, or the open guesses), and keep the reports in `cold-reads/`, one file per RFC and round. `/implement-rfc` shows an RFC that has not passed with its plan, so the user decides whether to build on it.
+An RFC passes when one cold read of its changed text finds no guess that changes behavior or an interface. After three rounds, stop: decide what is still open, mark it **(assumption)** in the RFC, and record it as the open guesses, because each further round finds smaller things and rewrites text that was fine. Record each RFC's result in RFCS.md (`passed`, `not run`, or the open guesses), and keep the reports in `cold-reads/`, one file per RFC and round, named `RFC-[ID]-round-[N].md`. `/implement-rfc` shows an RFC that has not passed with its plan, so the user decides whether to build on it.
 
-If you can start a subagent with a clean context, run the cold reads yourself now, one subagent per RFC, fix what they report, and cold-read the changed RFCs once more. If you cannot, give the user this to paste into a fresh session, ideally on a different model:
+If you can start a subagent with a clean context, run the cold reads yourself now, one subagent per RFC, fix what they report, and cold-read the changed RFCs again. If you cannot, give the user this to paste into a fresh session, ideally on a different model:
 
-> Read PRD.md, FEATURES.md, RULES.md, RFCs/RFC-[ID]-*.md and every RFC it depends on, and nothing else. What would you have to guess to implement RFC-[ID]? List at most the five guesses most likely to produce a wrong implementation, each with the criterion or section it comes from. Save the list as cold-reads/RFC-[ID]-round-1.md and record the result for RFC-[ID] in RFCS.md: `passed` if no guess changes behavior or an interface, otherwise the open guesses.
+> Read PRD.md, FEATURES.md, RULES.md, RFCs/RFC-[ID]-*.md and every RFC it depends on, and nothing else. What would you have to guess to implement RFC-[ID]? List at most the five guesses most likely to produce a wrong implementation, each with the criterion or section it comes from. Save the list as cold-reads/RFC-[ID]-round-[N].md, N being the next unused number, and record the result for RFC-[ID] in RFCS.md: `passed` if no guess changes behavior or an interface, otherwise the open guesses.
 
-That question must not be answered from memory of what the RFC's author meant. That memory is exactly what hides the gaps: an author cannot see the holes in their own spec, and a cold reader routinely finds contradictions the author has read past several times.
+Do not answer that question yourself if you wrote the RFC: an author cannot see the holes in their own spec, and a cold reader routinely finds contradictions the author has read past several times.

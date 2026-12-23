@@ -23,7 +23,8 @@ Usage:  python3 trace-check.py [project-dir]
              you reread. F8:FR-3 accepts one change for one item; F8 accepts every
              change under it. RFC-003 is the document, TESTS-003 its part of
              TEST-STRATEGY.md, CODE-003 the code built from it, and CODE-003:7 that
-             code against criterion 7.
+             code against criterion 7. 'service=>system' accepts every change that is
+             only that word replaced.
   --impact   List everything downstream of an ID, before you change it.
   --since    Compare trace-lock.json with the one in that commit or branch: fail if
              it or a link in it was removed, and list what was accepted since, so
@@ -46,6 +47,7 @@ from pathlib import Path
 FAILS = []
 WARNS = []
 NOTES = []
+STEPS = []  # steps of the prompts that were skipped: one line, because a project may use only this check
 
 
 def fail(msg):
@@ -109,6 +111,7 @@ def priority_of(text):
 
 
 # ---------------------------------------------------------------- PRD.md
+REQUIREMENT = r"(?:FR|NFR|REQ|US)-\d+"
 FENCED = "\u2502"  # put in front of lines inside ``` fences, so "# comment" is no heading and "1. x" no item
 
 
@@ -178,19 +181,24 @@ def check_prd(root):
     if not prd.exists():
         return set()
     text = read(prd)
-    defined, duplicated = id_definitions(text, r"(?:FR|NFR)-\d+")
+    defined, duplicated = id_definitions(text, REQUIREMENT)
     for rid in sorted(duplicated):
         fail(f"PRD.md: requirement {rid} is defined more than once")
     if defined:
         for name in ["PRD.md", "RULES.md", "TEST-STRATEGY.md"] + sorted(f"RFCs/{p.name}" for p in (root / "RFCs").glob("RFC-*.md")):
             # FEATURES.md has its own check. Reviews and change requests are history and may name what is gone.
-            cited = set(re.findall(r"\b(?:FR|NFR)-\d+\b", read(root / name))) if (root / name).exists() else set()
+            cited = set(re.findall(rf"\b{REQUIREMENT}\b", read(root / name))) if (root / name).exists() else set()
             for rid in sorted(cited - defined, key=natural):
                 fail(f"{name}: cites {rid}, which PRD.md does not define")
+    # "### EXP-4: ..." is somebody's requirement. Not following it is fine; passing without a word is not.
+    others = {i for i in id_definitions(text, r"[A-Z][A-Z0-9]*-\d+")[0] if not re.fullmatch(rf"{PRD_ID}|(?:Q|OQ|P)-\d+", i)}
     if not defined:
-        warn("PRD.md: no requirement IDs (FR-n / NFR-n), so coverage from PRD to features cannot be checked")
-    elif "## Product Type" not in text and "## Product type" not in text:
-        warn("PRD.md: no 'Product Type' section; downstream commands will have to re-classify the product")
+        fail("PRD.md: no requirement IDs, so nothing can be followed -- write each requirement as '- **FR-1**: ...' (NFR-, REQ- and US- work too)"
+             + (f"; it has {', '.join(sorted(others, key=natural)[:3])}, a prefix this check does not follow" if others else ""))
+    elif others:
+        warn(f"PRD.md: {', '.join(sorted(others, key=natural)[:5])}{' and more' if len(others) > 5 else ''} are not followed, only FR-, NFR-, REQ- and US-")
+    if "## product type" not in text.lower():
+        STEPS.append("PRD.md has no Product Type section (/verify-prd)")
     return defined
 
 
@@ -236,7 +244,7 @@ def parse_features(text):
             if line.startswith("#"):
                 current = priority_of(line.lstrip("#").strip()) or current
             m = re.match(r"^\s*\|\s*\**(F\d+)\**\s*\|", line)
-            if m and features.get(m.group(1), {}).get("priority") is None:
+            if m and m.group(1) in features and features[m.group(1)]["priority"] is None:
                 features[m.group(1)]["priority"] = current
     return features
 
@@ -253,7 +261,7 @@ def check_features(root, prd_ids):
     for fid, f in sorted(features.items(), key=lambda kv: int(kv[0][1:])):
         if f["priority"] is None and f["status"] != "removed":
             fail(f"FEATURES.md: {fid} has no MoSCoW priority")
-    mentioned = set(re.findall(r"\b(?:FR|NFR)-\d+\b", text))
+    mentioned = set(re.findall(rf"\b{REQUIREMENT}\b", text))
     for rid in sorted(mentioned - prd_ids) if prd_ids else []:
         fail(f"FEATURES.md: cites {rid}, which PRD.md does not define")
     # Coverage counts feature rows only. A summary table listing every requirement
@@ -261,7 +269,7 @@ def check_features(root, prd_ids):
     cited = set()
     for f in features.values():
         if f["status"] != "removed":
-            cited |= set(re.findall(r"\b(?:FR|NFR)-\d+\b", f["row"]))
+            cited |= set(re.findall(rf"\b{REQUIREMENT}\b", f["row"]))
     if prd_ids:
         rules_text = read(root / "RULES.md") if (root / "RULES.md").exists() else ""
         # FEATURES.md can hand an NFR to the rules before RULES.md exists, on a line
@@ -302,11 +310,16 @@ def field(text, *names):
     return None
 
 
+DEPENDS = ("Depends on", "Builds upon", "Predecessors")
+
+
 def check_rfcs(root, features, rule_ids):
     folder = root / "RFCs"
     if not folder.is_dir():
         return {}
     rfcs = {}
+    # One RFC that states its predecessors makes silence in the others a gap; none doing so is a choice.
+    any_deps = any(field(read(p), *DEPENDS) is not None for p in folder.glob("RFC-*.md"))
     for path in sorted(folder.glob("RFC-*.md")):
         m = re.match(r"RFC-(\d+)", path.name)
         if not m:
@@ -316,11 +329,11 @@ def check_rfcs(root, features, rule_ids):
             fail(f"RFCs/: two files claim RFC-{num}")
         text = read(path)
         feat_line = field(text, "Features")
-        dep_line = field(text, "Depends on", "Builds upon", "Predecessors")
+        dep_line = field(text, *DEPENDS)
         rules_line = field(text, "Rules")
-        if feat_line is None:
+        if feat_line is None and (root / "FEATURES.md").exists():
             fail(f"{path.name}: no '**Features**:' line, so its coverage cannot be traced")
-        if dep_line is None:
+        if dep_line is None and any_deps:
             fail(f"{path.name}: no '**Depends on**:' line, so its predecessors are undeclared")
         rfcs[num] = {
             "file": path.name,
@@ -360,6 +373,13 @@ def check_rfcs(root, features, rule_ids):
 
 
 # --------------------------------------------- RFCS.md, reviews, other files
+def open_blockers(text):
+    """RFC numbers with an open follow-up: '- **(blocking)** RFC-003: ...'."""
+    m = re.search(r"^##\s+Follow-ups\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S | re.I)
+    entries = re.split(r"\n(?=\s*(?:[-*]|\d+\.)\s)", m.group(1)) if m else []
+    return {n for e in entries if "(blocking)" in e.lower() and not re.search(r"\[(?:CLOSED|WONTFIX)", e, re.I) for n in re.findall(r"RFC-(\d+)", e)[:1]}
+
+
 def open_high_conflicts(text):
     """Entries under '## Open conflicts' written as '**C1** (High, open): ...'.
     Returns (id, set of RFC numbers the entry names) for each open High one."""
@@ -380,9 +400,9 @@ def open_high_conflicts(text):
 def check_index(root, rfcs):
     if not rfcs:
         return
-    for name in ("FEATURES.md", "RULES.md"):
+    for name, command in (("FEATURES.md", "/extract-features"), ("RULES.md", "/generate-rules"), ("TEST-STRATEGY.md", "/test-strategy")):
         if not (root / name).exists():
-            fail(f"RFCs exist but {name} does not")
+            STEPS.append(f"no {name} ({command})")
     index = root / "RFCS.md"
     if not index.exists():
         fail("RFCs exist but the RFCS.md index does not")
@@ -396,9 +416,8 @@ def check_index(root, rfcs):
         fail(f"RFCS.md does not list RFC-{num}")
     for num in sorted((in_tables or listed) - set(rfcs)):
         fail(f"RFCS.md lists RFC-{num}, which has no file in RFCs/")
-    if not (root / "TEST-STRATEGY.md").exists():
-        warn("RFCs exist but TEST-STRATEGY.md does not -- run /test-strategy before implementing")
     # Status column: Implemented / Reviewed must be backed by a review record.
+    unreviewed, blockers = [], open_blockers(text)
     for header, rows, _ in tables(text):
         cols = {h.lower(): i for i, h in enumerate(header)}
         if "status" not in cols:
@@ -408,14 +427,17 @@ def check_index(root, rfcs):
             if not m or cols["status"] >= len(row):
                 continue
             status = status_of(row[cols["status"]])
-            if not status.startswith(BUILT + UNFINISHED + ("not started", "deferred", "removed")):
-                warn(f"RFCS.md gives RFC-{m.group(1)} the status '{row[cols['status']]}', which nothing here knows, so its code is not checked"
+            if not status.startswith(BUILT + UNFINISHED + UNBUILT):
+                warn(f"RFCS.md gives RFC-{m.group(1)} the status '{row[cols['status']]}', which nothing here knows, so it counts as built"
                      " -- use Not started, In progress, Implemented, Changes requested, Spec changed or Reviewed")
             review = root / "reviews" / f"REVIEW-RFC-{m.group(1)}.md"
-            if ("review" in status or "changes requested" in status) and not review.exists():
+            blocked = m.group(1) in blockers
+            if status.startswith("reviewed") and blocked:
+                fail(f"RFCS.md marks RFC-{m.group(1)} as Reviewed while a (blocking) follow-up against it is still open")
+            if ("review" in status or "changes requested" in status and not blocked) and not review.exists():
                 fail(f"RFCS.md marks RFC-{m.group(1)} as {row[cols['status']]}, but {review.relative_to(root).as_posix()} does not exist")
             elif "implemented" in status and not review.exists():
-                warn(f"RFC-{m.group(1)} is implemented but not reviewed -- run /review-rfc {m.group(1)}")
+                unreviewed.append(f"RFC-{m.group(1)}")
             elif status.startswith("reviewed") and review.exists():
                 # The last round decides: an RFC marked Reviewed whose latest
                 # review still has blocking issues was never re-reviewed.
@@ -425,17 +447,20 @@ def check_index(root, rfcs):
                 for c in open_high_conflicts(text):
                     if m.group(1) in c[1]:
                         fail(f"RFCS.md marks RFC-{m.group(1)} as Reviewed while High conflict {c[0]} that touches it is still open")
-    if (root / "FEATURES.md").exists() and not (root / "PRD-REVIEW.md").exists():
-        warn("PRD-REVIEW.md does not exist -- was the PRD verified with /verify-prd?")
+    if unreviewed:
+        STEPS.append(f"{', '.join(unreviewed)} implemented, not reviewed (/review-rfc)")
+    if not (root / "PRD-REVIEW.md").exists():
+        STEPS.append("no PRD-REVIEW.md (/verify-prd)")
 
 
 # ------------------------------------- what was written against what (trace-lock.json)
 LOCK_NAME = "trace-lock.json"
-RESERVED = {"FR", "NFR", "RFC", "CODE", "TESTS"}  # prefixes a rule cannot use
+RESERVED = {"FR", "NFR", "REQ", "US", "RFC", "CODE", "TESTS"}  # prefixes a rule cannot use
 NODE = r"[FGD]\d+|[A-Z][A-Z0-9]*-\d+"
 CRITERION = r"\d+(?:\.\d+)*[a-z]?"
-PRD_ID = r"(?:FR|NFR)-\d+|[GD]-?\d+"  # goals and decisions are optional, so only links use them
+PRD_ID = REQUIREMENT + r"|[GD]-?\d+"  # goals and decisions are optional, so only links use them
 BUILT = ("implemented", "reviewed")
+UNBUILT = ("not started", "deferred", "removed")
 UNFINISHED = ("in progress", "changes requested", "spec changed")
 SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "coverage", "venv", "__pycache__"}
 
@@ -479,8 +504,7 @@ def was_and_now(old, new):
 def id_texts(text, pattern):
     """{ID: its full wording}. A list item runs to the next item at its own
     indentation or the next heading, a heading to the next heading of its level,
-    a table definition to the end of its row. As in id_definitions, a list item
-    or heading outranks a table row, which may be an index repeating the ID."""
+    a table definition to the end of its row."""
     lines = mask_fences(text).splitlines()
     items, bolds, rows = {}, {}, {}
     for i, line in enumerate(lines):
@@ -510,8 +534,9 @@ def id_texts(text, pattern):
                     break
             end += 1
         (items if kind == "item" else bolds).setdefault(node, "\n".join(lines[i:end]))
-    # A table of titles with a "**FR-1**: ..." paragraph for each needs both.
-    return {**bolds, **{n: f"{row}\n{bolds[n]}" if n in bolds else row for n, row in rows.items()}, **items}
+    # An ID can have a table row and a list item or paragraph. Which one holds the
+    # requirement cannot be told, so a change to either counts.
+    return {n: "\n".join(d[n] for d in (rows, items, bolds) if n in d) for n in {**bolds, **rows, **items}}
 
 
 def feature_texts(text):
@@ -621,7 +646,13 @@ def check_criteria(root):
 
 def check_test_plan(root, criteria):
     path = root / "TEST-STRATEGY.md"
-    for num, planned in sorted(planned_criteria(read(path)).items()) if path.exists() else []:
+    if not path.exists():
+        return
+    plan = planned_criteria(read(path))
+    unplanned = [f"RFC-{n}" for n in sorted(criteria) if criteria[n] and n not in plan]
+    if plan and unplanned:
+        STEPS.append(f"TEST-STRATEGY.md plans nothing for {', '.join(unplanned)} (/test-strategy)")
+    for num, planned in sorted(plan.items()):
         live = [n for n, c in criteria.get(num, {}).items() if "(removed)" not in c.lower()]
         missing = [n for n in live if n not in planned]
         if live and missing:
@@ -636,10 +667,14 @@ def status_of(cell):
     return re.sub(r"^[^a-z]+", "", re.sub(r"[*`_]", "", cell).lower()).strip()
 
 
-def rfc_statuses(root):
+def is_built(status):
+    """An unknown status such as "Shipped" counts as built: the other guess would switch the check off."""
+    return bool(status) and not status.startswith(UNFINISHED + UNBUILT)
+
+
+def rfc_statuses(index):
     statuses = {}
-    index = root / "RFCS.md"
-    for header, rows, _ in tables(read(index)) if index.exists() else []:
+    for header, rows, _ in tables(index):
         names = [h.lower() for h in header]
         if "status" not in names:
             continue
@@ -681,7 +716,7 @@ def build_links(root):
             rfcs.setdefault(m.group(1), read(path))
     criteria = {num: rfc_criteria(text) for num, text in rfcs.items()}
     specs.update({f"RFC-{num}": "\n".join(f"{n}. {c}" for n, c in crit.items()) for num, crit in criteria.items() if crit})
-    statuses = rfc_statuses(root)
+    statuses = rfc_statuses(text_of("RFCS.md"))
     for num, text in rfcs.items():
         name = f"RFC-{num}"
         # The header lines are often shorter than what the criteria rely on, so an ID
@@ -689,36 +724,42 @@ def build_links(root):
         body = "\n".join(criteria[num].values())
         link(name, re.findall(r"\bF\d+\b", f"{field(text, 'Features')} {body}"), features)
         link(name, re.findall(r"\b[A-Z][A-Z0-9]*-\d+\b", f"{field(text, 'Rules')} {body}"), rules)
-        link(name, re.findall(rf"\b(?:{PRD_ID})\b", body), prd)
-        link(name, re.findall(r"RFC-\d+", field(text, "Depends on", "Builds upon", "Predecessors") or ""), specs)
+        link(name, re.findall(rf"\b(?:{PRD_ID})\b", f"{field(text, 'Requirements')} {body}"), prd)
+        link(name, re.findall(r"RFC-\d+", field(text, *DEPENDS) or ""), specs)
         # In progress and Changes requested count too: that code exists, and a criterion
         # reworded under it is as easy to miss. check_links only fails on finished RFCs.
-        if statuses.get(num, "not started").startswith(BUILT + UNFINISHED):
+        if not (statuses.get(num) or "not started").startswith(UNBUILT):
             link(f"CODE-{num}", [f"{name}#{n}" for n in criteria[num]],
                  {f"{name}#{n}": c for n, c in criteria[num].items()})
     for num, planned in planned_criteria(text_of("TEST-STRATEGY.md")).items():
         link(f"TESTS-{num}", [f"RFC-{num}#{n}" for n in sorted(planned, key=natural)],
              {f"RFC-{num}#{n}": c for n, c in criteria.get(num, {}).items()})
-    finished = {f"CODE-{num}" for num, status in statuses.items() if status.startswith(BUILT)}
+    finished = {f"CODE-{num}" for num, status in statuses.items() if is_built(status)}
     return links, criteria, finished
 
 
 def downstream(links, start, past_rfcs=True):
     """Every consumer of `start`, direct or through another, in link order. Almost every
     RFC builds on an earlier one, so past_rfcs=False stops there to keep the list short."""
+    if CONSUMERS.get("of") is not links:
+        CONSUMERS.clear()
+        CONSUMERS["of"] = links
+        for consumer in sorted(links, key=natural):
+            for node in dict.fromkeys(n for up in links[consumer] for n in (up, up.split("#")[0])):
+                CONSUMERS.setdefault(node, []).append(consumer)
     seen, queue = [], [start]
     while queue:
         node = queue.pop(0)
-        for consumer in sorted(links, key=natural):
-            hit = any(up == node or up.startswith(node + "#") for up in links[consumer])
+        for consumer in CONSUMERS.get(node, []):
             if node.startswith("RFC-") and consumer.startswith("RFC-") and not past_rfcs:
                 continue
-            if hit and consumer not in seen and consumer != start:
+            if consumer not in seen and consumer != start:
                 seen.append(consumer)
                 queue.append(consumer)
     return seen
 
 
+CONSUMERS = {}  # node -> who relies on it, filled by downstream()
 TESTS_DIR = None  # --tests
 
 
@@ -744,7 +785,7 @@ def test_tags(root):
                 continue
             for no, line in enumerate(data.decode("utf-8", "replace").splitlines(), 1):
                 for num, crit in re.findall(r"\bRFC-(\d+)#(\d+(?:\.\d+)*[a-z]?)\b", line):
-                    tags.setdefault((num, crit), []).append(f"{Path(os.path.relpath(path, root)).as_posix()}:{no}")
+                    tags.setdefault((num.zfill(3), crit), []).append(f"{Path(os.path.relpath(path, root)).as_posix()}:{no}")
     return tags
 
 
@@ -752,48 +793,94 @@ OLD_WORDING = {}  # fingerprint -> wording, as trace-lock.json recorded it
 
 
 def parse_lock(text):
+    """(links, wording) of a lock file. The wording must match its hash, or a hand
+    edit could show the reviewer of an accepted change something that was never there."""
     lock = json.loads(text)
     links, wording = lock["links"], lock["wording"]
-    if lock["version"] != 1 or not isinstance(wording, dict) or not all(isinstance(v, dict) for v in links.values()):
+    if lock["version"] != 1:
         raise ValueError
-    OLD_WORDING.update(wording)
-    return links
+    for ups in links.values():
+        for up, mark in ups.items():
+            # Two branches that merge cleanly can still lose a wording; "was" is then unknown.
+            if not isinstance(mark, str) or mark in wording and hashlib.sha256(wording[mark].encode("utf-8")).hexdigest()[:12] != mark:
+                raise ValueError
+    return links, wording
 
 
-def load_lock(root):
+LOCK_ERRORS = (ValueError, KeyError, TypeError, AttributeError)
+
+
+def merged_lock(text, current):
+    """Both sides of a merge conflict in the lock, joined. Where they recorded different
+    wordings, the one that is current was accepted by one side and stays; otherwise the
+    first is kept, which fails and gets reread."""
+    links, wording = {}, {}
+    for side in (r"\1", r"\2"):
+        one = re.sub(r"^<{7}.*\n((?:.*\n)*?)(?:\|{7}.*\n(?:.*\n)*?)?={7}\n((?:.*\n)*?)>{7}.*\n?", side, text, flags=re.M)
+        # Where git joined the sides line by line, a comma can be missing or left over.
+        one = re.sub(r",(\s*[}\]])", r"\1", re.sub(r'(["}])(\n\s*")', r"\1,\2", one))
+        found, words = parse_lock(one)
+        wording.update(words)
+        for consumer, ups in found.items():
+            for up, mark in ups.items():
+                kept = links.setdefault(consumer, {})
+                if up not in kept or mark == current.get(consumer, {}).get(up):
+                    kept[up] = mark
+    return links, wording
+
+
+def load_lock(root, current=None):
+    """The recorded links. `current` is given by --accept, which may settle a merge conflict."""
     path = root / LOCK_NAME
     if not path.exists():
         return None
     text = read(path)
+    conflict = re.search(r"^<{7}", text, re.M)
     try:
-        return parse_lock(text)
-    except (ValueError, KeyError, TypeError, AttributeError):
-        # A merge conflict in the lock must not read as "nothing recorded".
-        if re.search(r"^<{7} ", text, re.M):
-            fail(f"{LOCK_NAME} has a merge conflict -- take either side whole (git checkout --ours {LOCK_NAME}), run this again,"
-                 " reread what it names, then --accept; nothing is lost, only asked again")
-        else:
-            fail(f"{LOCK_NAME} is not readable, or a newer trace-check.py wrote it -- update this script or restore the file from git;"
-                 " deleting it forgets what was reread")
+        if conflict and current is None:
+            fail(f"{LOCK_NAME} has a merge conflict -- run --accept without IDs: it joins what both sides recorded and accepts no change")
+            return None
+        links, wording = merged_lock(text, current) if conflict else parse_lock(text)
+    except LOCK_ERRORS:
+        fail(f"{LOCK_NAME} is not readable, was edited by hand, or was written by a newer trace-check.py -- update this script or restore the file from git;"
+             " deleting it forgets what was reread")
         return None
+    OLD_WORDING.update(wording)
+    return links
 
 
-def check_since(root, links, ref):
+def git(root, *args):
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
+    except OSError:
+        return None
+    return done.stdout.decode("utf-8", "replace") if done.returncode == 0 else None
+
+
+def check_since(root, links, criteria, finished, ref):
     """What happened to the lock since `ref`. Without this, removing the lock or
-    recording it afresh turns every failure off, and nobody reviewing sees it."""
-    shown = subprocess.run(["git", "-C", str(root), "show", f"{ref}:./{LOCK_NAME}"], capture_output=True)
-    if shown.returncode:
-        known = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", f"{ref}^{{commit}}"], capture_output=True)
-        if known.returncode:
-            fail(f"--since {ref}: git does not know that commit here -- fetch it first")
+    recording it afresh turns every failure off, and nobody reviewing sees it.
+    What a change was is read from `ref` and from the documents, never from the new
+    lock, which the change under review could have written itself."""
+    if git(root, "rev-parse", "--git-dir") is None:
+        fail(f"--since {ref} needs git, and this folder in a git repository")
+        return
+    if git(root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}") is None:
+        fail(f"--since {ref}: git does not know that commit here -- fetch it first")
+        return
+    # On a branch that is behind, what `ref` accepted meanwhile is not this branch's doing.
+    base = (git(root, "merge-base", ref, "HEAD") or ref).strip()
+    shown = git(root, "show", f"{base}:./{LOCK_NAME}")
+    if shown is None:
         return  # no lock there yet
     try:
-        before = parse_lock(shown.stdout.decode("utf-8", "replace"))
-    except (ValueError, KeyError, TypeError, AttributeError):
+        before, wording = parse_lock(shown)
+    except LOCK_ERRORS:
         warn(f"{LOCK_NAME} at {ref} is not readable, so it cannot be compared")
         return
+    restore = f"restore it (git checkout {base[:12]} -- ./{LOCK_NAME}), then accept what you reread"
     if not (root / LOCK_NAME).exists():
-        fail(f"{LOCK_NAME} was removed -- restore it (git checkout {ref} -- {LOCK_NAME}), then accept what you reread")
+        fail(f"{LOCK_NAME} was removed -- {restore}")
         return
     now = load_lock(root)
     if now is None:
@@ -801,23 +888,53 @@ def check_since(root, links, ref):
     dropped, accepted = [], {}
     for consumer, ups in before.items():
         for up, mark in ups.items():
-            still_cited = up in links.get(consumer, {})
-            if up not in now.get(consumer, {}):
-                if still_cited:
-                    dropped.append(f"{consumer}:{up.split('#')[-1]}")
-                else:
-                    accepted.setdefault((up, mark, None), []).append(consumer)
-            elif now[consumer][up] != mark:
-                accepted.setdefault((up, mark, now[consumer][up]), []).append(consumer)
+            current = links.get(consumer, {}).get(up)
+            recorded = now.get(consumer, {}).get(up)
+            if recorded is None and current:
+                dropped.append(f"{consumer}:{up.split('#')[-1]}")
+            elif recorded is None:
+                accepted.setdefault((up, mark, None), []).append(consumer)
+            elif recorded != mark:
+                accepted.setdefault((up, mark, recorded), []).append(consumer)
     if dropped:
         few = ", ".join(dropped[:8]) + (f" and {len(dropped) - 8} more" if len(dropped) > 8 else "")
-        fail(f"{LOCK_NAME} no longer records {few}, which it did at {ref} -- restore it (git checkout {ref} -- {LOCK_NAME}), then accept what you reread")
+        fail(f"{LOCK_NAME} no longer records {few}, which it did at {ref} -- {restore}")
+    same_edit = {}
     for (up, old, new), users in sorted(accepted.items(), key=lambda kv: natural(kv[0][0])):
         if new is None:
             NOTES.append(f"{up} is no longer cited by, or gone together with, {', '.join(users)}")
-        elif old in OLD_WORDING and new in OLD_WORDING:
-            was, is_now = was_and_now(OLD_WORDING[old], OLD_WORDING[new])
+        elif old in wording and new in {**OLD_WORDING, **WORDING}:
+            same_edit.setdefault(edit_of(wording[old], WORDING.get(new) or OLD_WORDING[new]), []).append((up, old, new, users))
+        else:
+            NOTES.append(f"{up}, accepted for {', '.join(users)}")
+    for swap, group in same_edit.items():
+        if len(group) > SAME_EDIT:
+            NOTES.append(f"'{swap[0]}' became '{swap[1]}' in {len(group)} places: {', '.join(g[0] for g in group)}")
+            continue
+        for up, old, new, users in group:
+            was, is_now = was_and_now(wording[old], WORDING.get(new) or OLD_WORDING[new])
             NOTES.append(f"{up}, accepted for {', '.join(users)}\n          was: {was}\n          now: {is_now}")
+    # Setting a built RFC back is what a change should do, and also the quietest way to pass.
+    was_built = {num for num, status in rfc_statuses(git(root, "show", f"{base}:./RFCS.md") or "").items() if is_built(status)}
+    for num in sorted(was_built):
+        if f"CODE-{num}" not in finished and num in criteria:
+            old = before.get(f"CODE-{num}", {})
+            moved = [n for n, c in criteria[num].items() if old.get(f"RFC-{num}#{n}") not in (None, fingerprint(c))]
+            if moved:
+                NOTES.append(f"RFC-{num} was built and is not any more: its code still does what criteria {', '.join(moved)} said before")
+
+
+SAME_EDIT = 5  # more places than this with one identical edit are reported together
+
+
+def edit_of(old, new):
+    """(a, b) if replacing the word a by b everywhere turns old into new, else both whole."""
+    first = next(((a, b) for a, b in zip(old.split(), new.split()) if a != b), None)
+    if first:
+        a, b = (w.strip(".,;:()") for w in first)
+        if a and re.sub(rf"(?<!\w){re.escape(a)}(?!\w)", lambda _: b, old) == new:
+            return a, b
+    return old, new
 
 
 def save_lock(root, links):
@@ -835,7 +952,7 @@ def home(node):
     prefix = re.match(r"[A-Z]+", node).group()
     if re.fullmatch(r"F\d+", node):
         return "FEATURES.md"
-    return "PRD.md" if prefix in ("FR", "NFR", "G", "D") else "RULES.md"
+    return "PRD.md" if prefix in ("FR", "NFR", "REQ", "US", "G", "D") else "RULES.md"
 
 
 def in_words(nodes):
@@ -856,6 +973,8 @@ def in_words(nodes):
 def check_links(root, links, criteria, finished):
     tags = test_tags(root)
     for (num, crit), places in sorted(tags.items()):
+        if criteria and num not in criteria:
+            warn(f"{places[0]} names RFC-{num}#{crit}, but there is no RFC-{num}")
         if num in criteria and criteria[num] and crit not in criteria[num]:
             fail(f"{places[0]} names RFC-{num}#{crit}, but RFC-{num} has no criterion {crit}")
     for consumer in sorted((c for c in links if c in finished), key=natural):
@@ -950,6 +1069,17 @@ def check_links(root, links, criteria, finished):
         if new:
             unrecorded.append(consumer)
     # One entry per change, not per document: ten documents may rest on one reworded line.
+    same_edit = {}
+    for key in reworded:
+        up, old_mark, new_mark = key
+        same_edit.setdefault(edit_of(OLD_WORDING.get(old_mark, ""), WORDING[new_mark]), []).append(key)
+    for (a, b), keys in same_edit.items():
+        if len(keys) > SAME_EDIT:
+            ups = sorted((k[0] for k in keys), key=natural)
+            users = sorted({u for k in keys for u in reworded.pop(k)}, key=natural)
+            fail(f"'{a}' became '{b}' in {len(ups)} places, and nothing else changed there: {', '.join(ups)}"
+                 f"\n          written against them: {in_words(users)}"
+                 f"\n          if that means the same everywhere, accept this one edit: --accept '{a}=>{b}'")
     for (up, old_mark, new_mark), users in sorted(reworded.items(), key=lambda kv: natural(kv[0][0])):
         further = sorted({d for u in users for d in downstream(links, u, past_rfcs=False)} - set(users), key=natural)
         fail(f"{up} in {home(up)} was reworded after {in_words(users)} {'was' if len(users) == 1 else 'were'} written against it{difference(old_mark, new_mark)}"
@@ -962,11 +1092,14 @@ def check_links(root, links, criteria, finished):
 
 
 def accept(root, links, args):
-    """Each argument is an ID, which accepts every change that ID rests on, or
-    ID:CHANGED, which accepts one of them and leaves the others failing."""
+    """Each argument is an ID, which accepts every change that ID rests on; ID:CHANGED,
+    which accepts one of them and leaves the others failing; or "old=>new", which accepts
+    every change that is nothing but that word replaced."""
+    swaps = [tuple(a.split("=>")) for a in args if "=>" in a]
+    args = [a for a in args if "=>" not in a]
     ids = [a for a in args if ":" not in a]
     pairs = [(c, f"RFC-{c.split('-')[1]}#{u}" if c.startswith(("CODE-", "TESTS-")) else u) for c, u in (a.split(":") for a in args if ":" in a)]
-    lock = load_lock(root)
+    lock = load_lock(root, links)
     if FAILS:
         print(f"trace-check: error: {FAILS[0]}", file=sys.stderr)
         return 2
@@ -984,6 +1117,12 @@ def accept(root, links, args):
         print("trace-check: nothing cites anything yet, so there is nothing to record")
         return 0
     recorded = 0
+    for consumer, ups in links.items() if swaps else []:
+        for up, mark in ups.items():
+            old = kept.get(consumer, {}).get(up)
+            if old != mark and old in OLD_WORDING and mark in WORDING and edit_of(OLD_WORDING[old], WORDING[mark]) in swaps:
+                kept[consumer][up] = mark
+                recorded += 1
     for consumer, up in pairs:
         if up in links.get(consumer, {}):
             kept.setdefault(consumer, {})[up] = links[consumer][up]
@@ -996,12 +1135,16 @@ def accept(root, links, args):
             kept[consumer] = links[consumer]
         elif consumer.startswith("CODE-") and consumer in kept:
             continue  # a criterion added after the code was accepted is a change, not a first record
-        elif not args:
+        elif not args and not swaps:
             for up, mark in links[consumer].items():
                 if up not in kept.get(consumer, {}):
                     kept.setdefault(consumer, {})[up] = mark
                     recorded += 1
     save_lock(root, kept)
+    if swaps:
+        print(f"trace-check: accepted {', '.join(' => '.join(w) for w in swaps)} in {recorded} link(s)")
+        if not args:
+            return 0
     if args:
         for i in ids:
             old, now = (lock or {}).get(i, {}), links.get(i, {})
@@ -1040,6 +1183,8 @@ def impact(root, links, criteria, ids):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")  # a Windows pipe may be cp1252
     args = sys.argv[1:]
     if args and args[0] in ("-h", "--help"):
         print(__doc__.strip())
@@ -1055,7 +1200,7 @@ def main():
             del args[at:at + 2]
     modes = [a for a in args if a in ("--accept", "--impact")]
     pair = rf"(?:{NODE}):(?:{NODE}|{CRITERION})"
-    ids = [a for a in args if re.fullmatch(NODE, a) or modes == ["--accept"] and re.fullmatch(pair, a)] if modes else []
+    ids = [a for a in args if re.fullmatch(NODE, a) or modes == ["--accept"] and (re.fullmatch(pair, a) or a.count("=>") == 1)] if modes else []
     paths = [a for a in args if a not in modes and a not in ids]
     if len(modes) > 1 or len(paths) > 1 or (paths and paths[0].startswith("-")) or (modes == ["--impact"] and not ids):
         odd = [a for a in paths if a.startswith("-") or modes and not Path(a).is_dir()]
@@ -1081,6 +1226,9 @@ def main():
     links, criteria, finished = build_links(root)
     if modes:
         return accept(root, links, ids) if modes == ["--accept"] else impact(root, links, criteria, ids)
+    for name in ("PRD.md", "FEATURES.md", "RULES.md", "RFCS.md", "TEST-STRATEGY.md"):
+        if (root / name).exists() and re.search("[\ufffd\0]", read(root / name)):
+            fail(f"{name} is not UTF-8, so parts of it cannot be read -- save it as UTF-8")
     prd_ids = check_prd(root)
     features = check_features(root, prd_ids)
     rule_ids = check_rules(root)
@@ -1090,15 +1238,19 @@ def main():
     check_test_plan(root, criteria)
     check_links(root, links, criteria, finished)
     if "--since" in options:
-        check_since(root, links, options["--since"])
+        check_since(root, links, criteria, finished, options["--since"])
 
     print(f"trace-check: {root}")
     print(f"  {len(prd_ids)} requirements, {len(features)} features, {len(rule_ids)} rules, {len(rfcs)} RFCs")
+    if STEPS:
+        warn(f"steps of the workflow not done, fine if you use only this check: {'; '.join(STEPS)}")
     for label, messages in (("FAIL", FAILS), ("WARN", WARNS)):
         for msg in dict.fromkeys(messages):
             print(f"  {label}  {printable(msg)}")
     if NOTES:
-        print(f"  Accepted since {options['--since']}. Whoever reviews this should agree that each was reread:")
+        ref = options["--since"]
+        ref = ref[:12] if re.fullmatch("[0-9a-f]{40}", ref) else ref
+        print(f"  Accepted since {ref}. Whoever reviews this should agree that each was reread:")
         for msg in NOTES:
             print(f"  NOTE  {printable(msg)}")
     print(f"  {len(FAILS)} failure(s), {len(WARNS)} warning(s)")

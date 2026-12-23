@@ -81,7 +81,7 @@ Every one of those has shipped as a real bug: a review record no command produce
 | `/generate-rules` | prd-to-rules-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, code, trace-lock.json | RULES.md, trace-lock.json |
 | `/generate-rfcs` | prd-to-rfcs-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, trace-lock.json | RFCs/, RFCS.md, cold-reads/, trace-lock.json |
 | `/test-strategy` | testing-strategy-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, code, trace-lock.json | TEST-STRATEGY.md, trace-lock.json |
-| `/implement-rfc` | implementation-prompt-template.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, cold-reads/, trace-lock.json | code, RFCs/, RFCS.md, PRD.md, FEATURES.md, RULES.md, trace-lock.json |
+| `/implement-rfc` | implementation-prompt-template.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, cold-reads/, changes/, trace-lock.json | code, RFCs/, RFCS.md, PRD.md, FEATURES.md, RULES.md, trace-lock.json |
 | `/review-rfc` | code-review-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, code, trace-lock.json | reviews/, RFCS.md, FEATURES.md |
 | `/manage-changes` | prd-change-management-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, changes/, code, trace-lock.json | changes/, PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, trace-lock.json |
 | `/workflow-status` | workflow-status-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, changes/, code, trace-lock.json | — |

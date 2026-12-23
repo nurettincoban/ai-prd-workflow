@@ -2,6 +2,15 @@
 
 This folder is one complete run of the workflow on a very small product: a command-line to-do list called `td`. It goes from a ten-line idea to working, tested, reviewed code. The url-shortener example stops before implementation; this one doesn't.
 
+**Break the spec and see what it reaches** (from a copy, so the example stays as it was):
+
+```bash
+cp -r examples/todo-cli /tmp/td
+python3 scripts/trace-check.py /tmp/td --accept
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' /tmp/td/PRD.md
+python3 scripts/trace-check.py /tmp/td
+```
+
 Every command ran on **Claude Sonnet 5.5** (`claude-sonnet-5-5`), cold reads included. Each step was its own agent with a fresh context and no notes, and it saw only the skill's instructions and the project files. Nobody answered questions during the run. Wherever a command would have asked you something, it decided, marked the decision **(assumption)** and listed it, so you can see what an interactive run would have put in front of you.
 
 The run has two parts:

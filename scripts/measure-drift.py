@@ -25,13 +25,13 @@ spec.loader.exec_module(tc)
 PLURAL = {"requirement": "requirements", "rule": "rules", "feature": "features", "criterion": "criteria"}
 
 
-def findings(root):
-    """What check_links says now, without the messages the unedited example gives too."""
+def findings(root, warnings=False):
+    """What check_links fails on now. A warning does not stop anybody, so it does not count as noticing."""
     tc.FAILS.clear()
     tc.WARNS.clear()
     links, criteria, finished = tc.build_links(root)
     tc.check_links(root, links, criteria, finished)
-    return tc.FAILS + tc.WARNS
+    return tc.FAILS + (tc.WARNS if warnings else [])
 
 
 def targets(root):
@@ -67,7 +67,7 @@ def main():
         shutil.copytree(ROOT / "examples" / name, work)
         links, _, _ = tc.build_links(work)
         tc.save_lock(work, links)
-        assert not findings(work), "an unedited example must be quiet"
+        assert not findings(work, warnings=True), "an unedited example must be quiet"
         relied_on = {u for ups in links.values() for u in ups}
         seen, total, uncited = {}, {}, 0
         for kind, node, path, no in list(targets(work)):
@@ -94,7 +94,7 @@ def main():
             text = re.sub(r"^- ", "* ", text, flags=re.M)
             text = re.sub(r"\*\*([A-Za-z][^*\n]*)\*\*", r"__\1__", text)
             path.write_text(text + ("\n## Implementation Notes\n\nA later note.\n" if path.parent.name == "RFCs" else ""), encoding="utf-8")
-        false_alarms = findings(work)
+        false_alarms = findings(work, warnings=True)
         for message in false_alarms:
             print(f"  FALSE ALARM {message}")
             ok = False

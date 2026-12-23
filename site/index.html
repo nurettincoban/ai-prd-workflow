@@ -99,17 +99,11 @@ header.nav .wrap { display: flex; align-items: center; gap: 24px; height: 56px; 
 .stars:empty { display: none; }
 
 /* hero */
-.hero { padding: 72px 0 48px; }
+.hero { padding-top: 72px; padding-bottom: 48px; }
 .eyebrow { color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: .02em; margin: 0 0 16px; }
 h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 20px; max-width: 16ch; }
-.pipeline-line {
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 14px; color: var(--muted); margin: 0 0 24px;
-  display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
-}
-.pipeline-line span.step { background: var(--bg-alt); border: 1px solid var(--border); padding: 2px 8px; border-radius: 6px; color: var(--text); }
 .lede { font-size: 18px; color: var(--muted); max-width: 62ch; margin: 0 0 32px; }
-.hero-ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-ctas { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; }
 .since { margin-top: 20px; font-size: 13px; color: var(--muted); }
 
 /* install card */
@@ -152,14 +146,6 @@ h2 { font-size: clamp(26px, 4vw, 36px); letter-spacing: -.02em; line-height: 1.1
 .section-lede { color: var(--muted); font-size: 17px; max-width: 64ch; margin: 0 0 40px; }
 h3 { font-size: 17px; margin: 0 0 6px; }
 
-/* demo */
-figure.demo { margin: 0; }
-figure.demo img {
-  width: 100%; height: auto; display: block; border-radius: 12px;
-  border: 1px solid var(--border); box-shadow: var(--shadow); background: #fff;
-}
-figure.demo figcaption { font-size: 14px; color: var(--muted); margin-top: 12px; text-align: center; }
-
 /* phases */
 .phases { display: grid; gap: 20px; }
 .phase { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
@@ -183,42 +169,6 @@ figure.demo figcaption { font-size: 14px; color: var(--muted); margin-top: 12px;
 .rule { padding: 18px 20px; border-top: 3px solid var(--accent); background: var(--surface); border-radius: 0 0 10px 10px; border-left: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 .rule p { margin: 0; font-size: 14px; color: var(--muted); }
 
-/* comparison */
-.compare { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 15px; }
-.compare th, .compare td { text-align: left; padding: 14px 18px; vertical-align: top; border-bottom: 1px solid var(--border); }
-.compare tr:last-child td { border-bottom: 0; }
-.compare th { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--bg-alt); }
-.compare td:first-child { color: var(--muted); width: 45%; }
-.compare td:last-child { font-weight: 500; }
-@media (max-width: 600px) {
-  .compare, .compare tbody, .compare tr, .compare td { display: block; width: 100% !important; }
-  .compare thead { display: none; }
-  .compare tr { border-bottom: 1px solid var(--border); padding: 12px 0; }
-  .compare tr:last-child { border-bottom: 0; }
-  .compare td { border: 0; padding: 4px 16px; }
-  .compare td:first-child::before { content: "Plan mode: "; font-weight: 600; }
-  .compare td:last-child::before { content: "This workflow: "; font-weight: 600; color: var(--accent); }
-}
-.use-skip { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 24px; }
-.use-skip div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; font-size: 15px; }
-.use-skip strong { display: block; margin-bottom: 4px; }
-
-/* evidence */
-.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-bottom: 40px; }
-.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
-.stat .big { font-size: 44px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-.stat p { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
-.catches { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.catch { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
-.catch code { font-weight: 700; color: var(--accent); font-size: 14px; }
-.catch p { margin: 6px 0 0; font-size: 14px; }
-.catch .why { color: var(--muted); font-size: 13px; margin-top: 6px; }
-.quote {
-  margin: 40px 0 0; padding: 24px 28px; border-radius: 12px; background: var(--accent-soft);
-  font-size: 17px; line-height: 1.55;
-}
-.quote strong { color: var(--accent); }
-
 /* tools table */
 .tools { width: 100%; border-collapse: collapse; font-size: 15px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
 .tools th, .tools td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); }
@@ -227,11 +177,7 @@ figure.demo figcaption { font-size: 14px; color: var(--muted); margin-top: 12px;
 .tools code { font-size: 13px; }
 .table-scroll { overflow-x: auto; border-radius: 12px; }
 
-/* cta + footer */
-.cta { text-align: center; padding: 88px 0; }
-.cta h2 { margin-bottom: 12px; }
-.cta p { color: var(--muted); margin: 0 auto 28px; max-width: 52ch; }
-.cta .hero-ctas { justify-content: center; }
+/* footer */
 footer { border-top: 1px solid var(--border); padding: 32px 0 48px; font-size: 14px; color: var(--muted); }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 32px; justify-content: space-between; }
 footer .langs a { margin-right: 10px; }
@@ -243,11 +189,11 @@ footer .langs a { margin-right: 10px; }
   <div class="wrap">
     <a class="brand" href="#">📋 AI PRD Workflow</a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#drift">Spec drift</a>
-      <a href="#run">Real run</a>
-      <a href="#how">How it works</a>
-      <a href="#why">Why</a>
+      <a href="#drift">Try it</a>
+      <a href="#ci">CI</a>
+      <a href="#compare">Compared with</a>
       <a href="#evidence">Evidence</a>
+      <a href="#how">Prompts</a>
       <a href="#install">Install</a>
     </nav>
     <div class="nav-right">
@@ -269,70 +215,83 @@ footer .langs a { margin-right: 10px; }
         now: ... that id as done. It is an error to mark an already-done ...
         built on those: RFC-003 with its test plan and code</pre>
     <div class="hero-ctas">
-      <a class="btn primary" href="https://github.com/nurettincoban/ai-prd-workflow#readme">Try it in a minute</a>
+      <a class="btn primary" href="#drift">Try it in a minute</a>
       <a class="btn" href="#install">Install the prompts</a>
       <a class="btn" href="https://github.com/nurettincoban/ai-prd-workflow">View on GitHub</a>
     </div>
     <p class="since">Python standard library only. No model, no API key.</p>
 
-    <div class="install" id="install">
-      <div class="tabs" role="tablist" aria-label="Install for">
-        <button class="tab" role="tab" aria-selected="true" aria-controls="p-claude" id="t-claude">Claude Code</button>
-        <button class="tab" role="tab" aria-selected="false" aria-controls="p-agents" id="t-agents" tabindex="-1">Codex · Copilot · Cursor · Gemini · OpenCode · Devin</button>
-        <button class="tab" role="tab" aria-selected="false" aria-controls="p-chat" id="t-chat" tabindex="-1">Any chat assistant</button>
-      </div>
-      <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude">
-        <p>Install the plugin from inside Claude Code:</p>
-<pre class="code">/plugin marketplace add nurettincoban/ai-prd-workflow
-/plugin install prd-workflow@ai-prd-workflow
-/prd-workflow:create-prd</pre>
-        <p>Restart Claude Code between the install and the first command. Plugin commands carry the plugin's name.</p>
-      </div>
-      <div class="panel" role="tabpanel" id="p-agents" aria-labelledby="t-agents" hidden>
-        <p>Install the skills into your project:</p>
-<pre class="code">cd your-project
-curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/install.sh | bash -s -- .</pre>
-        <p>In Codex, type <code>$create-prd</code> instead of <code>/create-prd</code>.</p>
-      </div>
-      <div class="panel" role="tabpanel" id="p-chat" aria-labelledby="t-chat" hidden>
-        <p>ChatGPT, Claude.ai, or anything else that takes a prompt: open a prompt from the <a href="#how">commands below</a>, copy it, and paste it in. Each prompt works on its own.</p>
-      </div>
-      <div class="panel" style="padding-top:0">
-        <p class="note"><strong>Restart your AI tool after installing.</strong> A running session does not see new skills, so the first command fails with <code>Unknown skill</code> — which looks like a broken install but is only a stale session.</p>
-      </div>
-    </div>
   </div>
 
-  <section id="drift">
+  <section class="alt" id="drift">
     <div class="wrap">
-      <h2>How the check works</h2>
-      <p class="section-lede"><code>trace-lock.json</code> holds the sentence each document and each built task was written against. When a sentence changes, everything written against the old one fails until someone has reread it and accepted the new wording.</p>
-      <p>As a GitHub Action it also fails a pull request that deletes the lock file, and lists what the pull request accepted, old wording beside new, for the reviewer. It sees that wording changed, not whether the change matters: you or your agent decide that. <a href="https://github.com/nurettincoban/ai-prd-workflow#how-the-check-works">More, and how to add it to CI</a>.</p>
+      <h2>See it fail in a minute</h2>
+      <p class="section-lede">It needs Python and nothing else: no install, no model, no API key.</p>
+<pre class="code">git clone https://github.com/nurettincoban/ai-prd-workflow.git
+cp -r ai-prd-workflow/examples/todo-cli td && cd td
+python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    <span class="c"># record the project as it stands</span>
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
+python3 ../ai-prd-workflow/scripts/trace-check.py .             <span class="c"># see what the edit reached</span></pre>
+      <p class="section-lede" style="margin:28px 0 0"><code>trace-lock.json</code>, which you commit, holds the sentence each document and each built task was written against. When a sentence changes, everything written against the old one fails until someone has reread it and accepted the new wording. Formatting does not count as a change.</p>
+      <div class="rules">
+        <div class="rule"><h3>Down to the tests</h3><p>Tag a test with the criterion it proves, <code>RFC-003#7</code>, and a reworded criterion names the test files to revisit.</p></div>
+        <div class="rule"><h3>Before you edit</h3><p><code>--impact FR-3</code> lists everything that rests on a requirement.</p></div>
+        <div class="rule"><h3>On your own documents</h3><p>Three files are enough: requirements with IDs, a task that names them, and a list of what is built. <a href="https://github.com/nurettincoban/ai-prd-workflow#use-the-check-on-documents-you-wrote-yourself">The smallest example</a>.</p></div>
+        <div class="rule"><h3>What it cannot see</h3><p>It compares wording, not meaning, and it does not read your code. Whether a change matters is for you or your agent to decide.</p></div>
+      </div>
     </div>
   </section>
 
-  <section class="alt" id="run">
+  <section id="ci">
     <div class="wrap">
-      <h2>What one run produced</h2>
-      <p class="section-lede">We took the spec of a small URL shortener that our own v2.0 prompts had produced. It looks finished. We ran the commands on it, and three of the things they caught before any code existed were:</p>
+      <h2>In CI</h2>
+      <p class="section-lede">A pull request that changes a requirement and forgets the rest fails. So does one that deletes the lock file. What a pull request accepted is listed in the job summary, old wording beside new, where a person sees it.</p>
+<pre class="code"><span class="c"># .github/workflows/spec.yml</span>
+on: pull_request
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nurettincoban/ai-prd-workflow@main   <span class="c"># or pin a commit</span></pre>
+    </div>
+  </section>
+
+  <section class="alt" id="compare">
+    <div class="wrap">
+      <h2>Compared with</h2>
+      <p class="section-lede">What each tool's own documentation said in December 2026.</p>
       <div class="table-scroll">
-        <table class="compare">
-          <thead><tr><th>What was there</th><th>What the workflow did</th></tr></thead>
+        <table class="tools">
+          <thead><tr><th></th><th>Notices a requirement reworded after the code was built</th><th>Runs in CI without a model</th></tr></thead>
           <tbody>
-            <tr><td>"Redirect short URL to original URL via HTTP 301"</td><td><code>/verify-prd</code>: browsers cache a 301, so repeat clicks are never counted and deleted links keep redirecting. The fixed spec redirects with 302, and RFC-003 tests "never 301".</td></tr>
-            <tr><td>No user accounts, and anyone can "delete a short URL"</td><td><code>/verify-prd</code>: anyone can delete anyone's link. Nobody was there to decide, so it wrote a proposed fix as an open question marked (assumption), not as a decision.</td></tr>
-            <tr><td>RFC-002 claims features F5, F6 and F11</td><td><code>/workflow-status</code>: its acceptance criteria only test the API, so the analytics page and chart those features require had nothing to make anyone build them. Every ID was cited, so a script could not see it.</td></tr>
+            <tr><td><a href="https://github.com/github/spec-kit">Spec Kit</a></td><td>an agent command, <code>/speckit-converge</code>, compares the code with the spec as it is now</td><td>not described</td></tr>
+            <tr><td><a href="https://kiro.dev/docs/specs/best-practices/">Kiro</a></td><td>you ask it to update the design, then sync the tasks</td><td>not described</td></tr>
+            <tr><td><a href="https://github.com/doorstop-dev/doorstop">Doorstop</a></td><td>yes, for requirements kept one per file: the same idea, made for certified software</td><td>yes</td></tr>
+            <tr><td><strong>This</strong></td><td><strong>yes, down to the sentence, the code and its tests</strong></td><td><strong>yes</strong></td></tr>
           </tbody>
         </table>
       </div>
-      <p class="section-lede" style="margin-top:20px"><strong>10 of 10</strong> problems we had listed by hand, found by <code>/verify-prd</code> without seeing the list. (A plain agent asked to review the same PRD found them too.) <strong>11 of 13</strong> cross-document problems, found by the current <code>/workflow-status</code> in each of three runs, graded blind (the 3.1.0 prompt found 8, 9 and 8; the new checks were written against what it missed, so this is a regression check, not a held-out score). <strong>12 RFCs</strong> and <strong>203 planned tests</strong>, generated by the 3.1.0 commands, each RFC read cold by a second model, with the readers started by hand. About an hour of agent time on Claude Opus 5.5, and nobody answered the commands' questions. <a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/url-shortener">Browse the whole run →</a></p>
+      <p class="section-lede" style="margin:20px 0 0">Spec Kit and Kiro are far more widely used. If you never edit a spec after building from it, use those.</p>
     </div>
   </section>
 
-  <section id="how">
+  <section id="evidence">
     <div class="wrap">
-      <h2>How it works</h2>
-      <p class="section-lede">Run the commands in order. Each one reads the files the previous ones wrote. Not sure what comes next? <code>/workflow-status</code> tells you.</p>
+      <h2>Evidence, and its limits</h2>
+      <div class="rules" style="margin-top:0">
+        <div class="rule"><h3>The check reads real documents correctly</h3><p>Rewording each of the 521 lines in two example projects that something else relies on is flagged 521 times, and formatting edits never. That shows the parser works, not how often real projects drift.</p></div>
+        <div class="rule"><h3>It does not make an agent smarter</h3><p>In <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/evals/README.md#does-the-drift-check-help-an-agent">18 runs</a>, agents told to look for drift found it with or without the check. Its use is that nobody has to ask.</p></div>
+        <div class="rule"><h3>Nor do the prompts</h3><p>Asked to review a PRD, <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/evals/README.md#results">a plain agent found the same ten problems</a>. What the prompts add is the written record the check needs.</p></div>
+        <div class="rule"><h3>A run you can read</h3><p><a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/todo-cli">todo-cli</a>: a ten-line idea taken to reviewed code and 91 passing tests, including the reviews that sent it back.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="how">
+    <div class="wrap">
+      <h2>The prompts that write the documents</h2>
+      <p class="section-lede">The check works without them. If you have no spec yet, run the commands in order. Each one reads the files the previous ones wrote. Not sure what comes next? <code>/workflow-status</code> tells you.</p>
 
       <div class="phases">
         <div class="phase">
@@ -381,53 +340,36 @@ curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/
     </div>
   </section>
 
-  <section class="alt" id="why">
+  <section id="install-section">
     <div class="wrap">
-      <h2>Your agent has a plan mode. It plans one task.</h2>
-      <p class="section-lede">This workflow plans the product. The two work together: <code>/generate-rfcs</code> decides what the next piece of work is, and <code>/implement-rfc</code> hands your agent's planner a small, well-defined task.</p>
-      <div class="table-scroll">
-        <table class="compare">
-          <thead><tr><th>Built-in plan mode</th><th>This workflow</th></tr></thead>
-          <tbody>
-            <tr><td>Plans one task: "how do I build this?"</td><td>Plans the product: what are we building, for whom, and what is out of scope?</td></tr>
-            <tr><td>The plan disappears with the session</td><td>PRD, features, rules and RFCs stay — across sessions, models, tools and teammates</td></tr>
-            <tr><td>Takes your request at face value</td><td>Interviews you first, so decisions are written down before any code exists</td></tr>
-            <tr><td>Reviews code by "looks right"</td><td>Reviews against written acceptance criteria, and checks the files against each other</td></tr>
-          </tbody>
-        </table>
+      <h2>Install the prompts</h2>
+    <div class="install" id="install" style="margin-top:24px">
+      <div class="tabs" role="tablist" aria-label="Install for">
+        <button class="tab" role="tab" aria-selected="true" aria-controls="p-claude" id="t-claude">Claude Code</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="p-agents" id="t-agents" tabindex="-1">Codex · Copilot · Cursor · Gemini · OpenCode · Devin</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="p-chat" id="t-chat" tabindex="-1">Any chat assistant</button>
       </div>
-      <div class="use-skip">
-        <div><strong>Use it for</strong>multi-week builds, and anything real you build with AI, where scope creep and forgotten decisions hurt more than code quality.</div>
-        <div><strong>Skip it for</strong>a one-line fix.</div>
-        <div><strong>Know Spec Kit or Kiro?</strong>Same idea — spec-driven development — with RFCs as the unit of work and no CLI or framework to adopt.</div>
+      <div class="panel" role="tabpanel" id="p-claude" aria-labelledby="t-claude">
+        <p>Install the plugin from inside Claude Code:</p>
+<pre class="code">/plugin marketplace add nurettincoban/ai-prd-workflow
+/plugin install prd-workflow@ai-prd-workflow
+/prd-workflow:create-prd</pre>
+        <p>Restart Claude Code between the install and the first command. Plugin commands carry the plugin's name.</p>
+      </div>
+      <div class="panel" role="tabpanel" id="p-agents" aria-labelledby="t-agents" hidden>
+        <p>Install the skills into your project:</p>
+<pre class="code">cd your-project
+curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/install.sh | bash -s -- .</pre>
+        <p>In Codex, type <code>$create-prd</code> instead of <code>/create-prd</code>.</p>
+      </div>
+      <div class="panel" role="tabpanel" id="p-chat" aria-labelledby="t-chat" hidden>
+        <p>ChatGPT, Claude.ai, or anything else that takes a prompt: open a prompt from the <a href="#how">commands below</a>, copy it, and paste it in. Each prompt works on its own.</p>
+      </div>
+      <div class="panel" style="padding-top:0">
+        <p class="note"><strong>Restart your AI tool after installing.</strong> A running session does not see new skills, so the first command fails with <code>Unknown skill</code> — which looks like a broken install but is only a stale session.</p>
       </div>
     </div>
-  </section>
-
-  <section id="evidence">
-    <div class="wrap">
-      <h2>Evidence, and its limits</h2>
-      <p class="section-lede">Rewording each of the 521 lines in two example projects that something else relies on is flagged 521 times, and formatting edits never. That shows the check reads real documents correctly. The prompts are a different matter: asked to review a spec, a plain agent found as much as one with these prompts. What they add is the written record the check needs.</p>
-      <figure class="demo">
-        <img src="demo-workflow-status.svg" width="860" alt="/workflow-status auditing the v2.0 example: the traceability check fails because F7 has no RFC and RFCS.md is missing, then reading the documents against each other finds 20 inconsistencies" loading="lazy">
-        <figcaption>A real <code>/workflow-status</code> run on the v2.0 example, condensed. <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/examples/url-shortener/workflow-status-on-before.md">Full report</a></figcaption>
-      </figure>
-
-      <div class="stats">
-        <div class="stat"><div class="big">11 / 13</div><p>cross-document problems found by <code>/workflow-status</code> in each of three fresh runs that never saw our list, graded blind; the 3.1.0 prompt found 8, 9 and 8. <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/examples/url-shortener/workflow-status-reruns/GRADING.md">See the grading</a></p></div>
-        <div class="stat"><div class="big">10 / 10</div><p>PRD problems found by <code>/verify-prd</code> on the same example — plus several we had missed. A plain agent asked to review the PRD found the ten too. <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/evals/README.md#results">See the eval</a></p></div>
-        <div class="stat"><div class="big">150+</div><p>places where the generated RFCs would have made an implementer guess, found by cold reads on a second model and fixed before any code. <a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/url-shortener/cold-reads">Read the reports</a></p></div>
-        <div class="stat"><div class="big">idea → code</div><p>A ten-line idea for a terminal to-do list, taken through every command to working code and tests, with the reviews that sent it back. <a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/todo-cli">See the todo-cli run</a></p></div>
-      </div>
-
-    </div>
-  </section>
-
-  <section class="alt">
-    <div class="wrap">
-      <h2>Works where you work</h2>
-      <p class="section-lede"><code>install.sh</code> puts the skills where each tool looks for them, and never overwrites a skill you have edited.</p>
-      <div class="table-scroll">
+      <div class="table-scroll" style="margin-top:24px">
         <table class="tools">
           <thead><tr><th>Tool</th><th>Folder</th><th>Run a command</th></tr></thead>
           <tbody>
@@ -444,22 +386,6 @@ curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/
     </div>
   </section>
 
-  <section class="cta">
-    <div class="wrap">
-      <h2>Try it on the example first</h2>
-      <p>The example's <code>before/</code> folder looks complete, and it is not. Copy it, run <code>/workflow-status</code> or <code>/verify-prd</code>, and compare with the problems we found by hand and with our run.</p>
-<pre class="code" style="text-align:left;max-width:640px;margin:0 auto 28px">git clone https://github.com/nurettincoban/ai-prd-workflow.git
-cp -r ai-prd-workflow/examples/url-shortener/before linksnip
-ai-prd-workflow/install.sh linksnip</pre>
-      <div class="hero-ctas">
-        <a class="btn primary" href="https://github.com/nurettincoban/ai-prd-workflow">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>
-          Star on GitHub <span class="stars" data-stars style="color:inherit;opacity:.85"></span>
-        </a>
-        <a class="btn" href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/url-shortener">Read the example</a>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer>
@@ -499,7 +425,7 @@ document.querySelectorAll('pre.code').forEach(function (pre) {
   var btn = document.createElement('button');
   btn.className = 'copy'; btn.type = 'button'; btn.textContent = 'Copy';
   btn.addEventListener('click', function () {
-    var text = pre.firstChild.textContent;
+    var text = Array.prototype.filter.call(pre.childNodes, function (n) { return n !== btn; }).map(function (n) { return n.textContent; }).join('');
     navigator.clipboard.writeText(text.trim()).then(function () {
       btn.textContent = 'Copied';
       setTimeout(function () { btn.textContent = 'Copy'; }, 1500);

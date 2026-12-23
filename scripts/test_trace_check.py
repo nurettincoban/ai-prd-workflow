@@ -1,4 +1,8 @@
 """Tests for trace-check.py. Run from the repo root:  python3 -m unittest discover scripts"""
+import contextlib
+import io
+import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -7,10 +11,12 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "trace-check.py"
+CODE = compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec")
+TEMP = tempfile.TemporaryDirectory()
 
 
 def project(files):
-    root = Path(tempfile.mkdtemp())
+    root = Path(tempfile.mkdtemp(dir=TEMP.name))
     for name, content in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -19,8 +25,19 @@ def project(files):
 
 
 def run(root, *args):
-    result = subprocess.run([sys.executable, str(SCRIPT), str(root), *args], capture_output=True, text=True, encoding="utf-8")
-    return result.returncode, result.stdout + result.stderr
+    """Exit code and output. Every run executes the script afresh, but in this process: starting Python
+    each time took most of the suite's time. test_started_as_a_command starts it the way a user does."""
+    out, argv = io.TextIOWrapper(io.BytesIO(), encoding="utf-8"), sys.argv
+    sys.argv = [str(SCRIPT), str(root), *args]
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            exec(CODE, {"__name__": "__main__", "__file__": str(SCRIPT)})
+    except SystemExit as stop:
+        code = stop.code or 0
+    finally:
+        sys.argv = argv
+    out.flush()
+    return code, out.buffer.getvalue().decode("utf-8")
 
 
 def edit(root, name, old, new):
@@ -154,7 +171,7 @@ class TraceCheckTest(unittest.TestCase):
             "FAIL  RFCS.md does not list RFC-003",
             "FAIL  RFCS.md lists RFC-004, which has no file in RFCs/",
             "FAIL  RFCS.md marks RFC-001 as Reviewed, but reviews/REVIEW-RFC-001.md does not exist",
-            "WARN  RFC-002 is implemented but not reviewed",
+            "RFC-002 implemented, not reviewed (/review-rfc)",
         ]:
             self.assertIn(expected, out)
 
@@ -184,6 +201,73 @@ class TraceCheckTest(unittest.TestCase):
         code, out = run(project(files))
         self.assertEqual(code, 0, out)
         self.assertIn("4 requirements, 3 features, 2 rules", out)
+
+    def test_each_defect_fails_under_its_own_message(self):
+        """One defect at a time, so none can hide behind another, with the label: a warning would not stop CI."""
+        blocker = "\n## Follow-ups\n\n- **(blocking)** RFC-001: crashes on an empty body\n"
+        cases = [
+            ("FEATURES.md", "| F3 | QR codes | Won't |", "| F2 | QR codes | Won't |", "duplicate feature ID F2"),
+            ("FEATURES.md", "| F1 | Create link | Must |", "| F1 | Create link | Soon |", "F1 has no MoSCoW priority"),
+            ("FEATURES.md", "| ID | Feature |", "| No | Feature |", "no feature tables with an ID column"),
+            ("RFCs/RFC-001-Core.md", "**Features**: F1", "Covers F1", "no '**Features**:' line"),
+            ("RFCs/RFC-001-Core.md", "**Depends on**: none", "", "no '**Depends on**:' line"),
+            ("RFCs/RFC-001-Core.md", "**Depends on**: none", "**Depends on**: RFC-009", "depends on RFC-009, which does not exist"),
+            ("RFCs/RFC-001-Core.md", "**Depends on**: none", "**Depends on**: RFC-001", "is not lower-numbered"),
+            ("RFCs/RFC-001-Core.md", "2. An invalid", "1. An invalid", "two criteria are numbered 1"),
+            ("TEST-STRATEGY.md", "| 2 |", "| 1 |", "no row for RFC-001 criteria 2"),
+            ("TEST-STRATEGY.md", "| 2 |", "| 2, 9 |", "criterion 9, which does not exist"),
+        ]
+        for name, old, new, message in cases:
+            with self.subTest(message):
+                root = built_project()
+                self.assertEqual(run(root)[0], 0)
+                edit(root, name, old, new)
+                code, out = run(root)
+                self.assertEqual(code, 1, out)
+                self.assertTrue(any(line.startswith("  FAIL") and message in line for line in out.splitlines()), out)
+        root = built_project()
+        with (root / "RFCS.md").open("a", encoding="utf-8") as f:
+            f.write(blocker)
+        self.assertIn("FAIL  RFCS.md marks RFC-001 as Reviewed while a (blocking) follow-up", run(root)[1])
+        edit(root, "RFCS.md", "**(blocking)**", "**[CLOSED 2026-01-02] (blocking)**")
+        self.assertEqual(run(root)[0], 0)
+
+    def test_missing_index_and_two_files_for_one_rfc(self):
+        root = built_project()
+        (root / "RFCs/RFC-001-Again.md").write_text((root / "RFCs/RFC-001-Core.md").read_text(encoding="utf-8"), encoding="utf-8")
+        self.assertIn("FAIL  RFCs/: two files claim RFC-001", run(root)[1])
+        (root / "RFCS.md").unlink()
+        self.assertIn("FAIL  RFCs exist but the RFCS.md index does not", run(root)[1])
+
+    def test_a_blocking_follow_up_reopens_an_rfc_nobody_reviewed(self):
+        root = built_project()
+        (root / "reviews/REVIEW-RFC-001.md").unlink()
+        edit(root, "RFCS.md", "Reviewed -- PASS", "Changes requested")
+        self.assertIn("FAIL  RFCS.md marks RFC-001 as Changes requested, but reviews/", run(root)[1])
+        with (root / "RFCS.md").open("a", encoding="utf-8") as f:
+            f.write("\n## Follow-ups\n\n- **(blocking)** RFC-001: crashes on an empty body\n")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_documents_written_without_the_prompts(self):
+        rfc = "# RFC-001\n**Requirements**: REQ-1\n\n## Acceptance criteria\n\n1. Writes a CSV\n"
+        root = project({"PRD.md": "# Export\n### REQ-1: Export\nInvoices can be exported.\n### REQ-2: Dates\nISO dates.\n",
+                        "RFCs/RFC-001-Export.md": rfc, "RFCS.md": "| RFC | Status |\n|---|---|\n| RFC-001 | Shipped |\n"})
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.count("/verify-prd"), 2, out)  # both in one line
+        run(root, "--accept")
+        edit(root, "PRD.md", "can be exported", "cannot be exported")
+        edit(root, "RFCs/RFC-001-Export.md", "a CSV", "an XLSX")
+        out = run(root)[1]
+        self.assertIn("FAIL  REQ-1 in PRD.md was reworded after RFC-001 was", out)
+        self.assertIn("FAIL  RFC-001 is marked as built", out)
+
+    def test_ids_it_does_not_follow_are_named(self):
+        code, out = run(project({"PRD.md": "# PRD\n### EXP-1: Export\nx\n### EXP-2: Import\ny\n"}))
+        self.assertEqual(code, 1, out)
+        self.assertIn("it has EXP-1, EXP-2, a prefix this check does not follow", out)
+        code, out = run(project({"PRD.md": "# PRD\n- **FR-1**: x\n- **EXP-2**: y\n"}))
+        self.assertIn("WARN  PRD.md: EXP-2 are not followed", out)
 
     def test_an_id_twice_in_one_table_is_a_duplicate(self):
         files = dict(CLEAN)
@@ -321,6 +405,14 @@ def built_project():
     return root
 
 
+def committed():
+    root = built_project()
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "built")
+    return root
+
+
 class SpecDriftTest(unittest.TestCase):
     def test_a_recorded_project_is_quiet(self):
         code, out = run(built_project())
@@ -369,7 +461,7 @@ class SpecDriftTest(unittest.TestCase):
         edit(root, "RFCs/RFC-001-Core.md", "and stores nothing", "and stores the attempt")
         code, out = run(root)
         self.assertEqual(code, 1, out)
-        self.assertIn("RFC-001 is marked as built, but criteria 2 changed", out)
+        self.assertIn("FAIL  RFC-001 is marked as built, but criteria 2 changed", out)
         self.assertIn("tests: tests/test_core.py:3", out)
         self.assertIn("WARN  RFC-001's criteria changed after RFC-002", out)
         # Admitting it in the index clears the failure; claiming it is built again brings it back.
@@ -379,7 +471,7 @@ class SpecDriftTest(unittest.TestCase):
         edit(root, "RFCS.md", "Spec changed", "Implemented")
         self.assertIn("criteria 2 changed", run(root)[1])
         self.assertEqual(run(root, "--accept", "CODE-001", "RFC-002")[0], 0)
-        self.assertIn("RFC-001 criteria 2 changed after their rows in TEST-STRATEGY.md", run(root)[1])
+        self.assertIn("FAIL  RFC-001 criteria 2 changed after their rows in TEST-STRATEGY.md", run(root)[1])
         self.assertEqual(run(root, "--accept", "TESTS-001:2")[0], 0)
         self.assertEqual(run(root)[0], 0, run(root)[1])
 
@@ -558,14 +650,153 @@ class SpecDriftTest(unittest.TestCase):
     def test_a_damaged_lock_fails_and_is_not_overwritten(self):
         root = built_project()
         good = (root / "trace-lock.json").read_text(encoding="utf-8")
-        for text, message in (("<<<<<<< HEAD\n", "has a merge conflict"), ("{", "is not readable"),
-                              (good.replace('"version": 1', '"version": 2'), "a newer trace-check.py wrote it")):
+        for text, message in (("<<<<<<< HEAD\n", "has a merge conflict"), ("{", "is not readable"), (good.replace("Create a short", "Create a long"), "was edited by hand"),
+                              (good.replace('"version": 1', '"version": 2'), "written by a newer trace-check.py")):
             (root / "trace-lock.json").write_text(text, encoding="utf-8")
             code, out = run(root)
             self.assertEqual(code, 1, out)
             self.assertIn(message, out)
             self.assertEqual(run(root, "--accept")[0], 2)
             self.assertEqual((root / "trace-lock.json").read_text(encoding="utf-8"), text)
+
+    def test_a_merge_conflict_is_joined_without_accepting_anything(self):
+        # Two branches add an RFC each; one of them also rewords FR-1 and accepts that for F1.
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "returns 400", "returns 400 (FR-1)")
+        run(root, "--accept")
+        git(root, "init", "-q", "-b", "main")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "built")
+        rfc = "# RFC-{0}: New\n**Features**: F1\n**Depends on**: none\n**Rules**: SEC-1\n\n## Acceptance criteria\n\n1. Works for {0} (FR-1)\n"
+        git(root, "checkout", "-qb", "bob")
+        (root / "RFCs/RFC-010-Bob.md").write_text(rfc.format("010"), encoding="utf-8")
+        run(root, "--accept")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "bob")
+        git(root, "checkout", "-q", "main")
+        (root / "RFCs/RFC-009-Ann.md").write_text(rfc.format("009"), encoding="utf-8")
+        edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
+        run(root, "--accept", "F1:FR-1", "RFC-001:FR-1")
+        run(root, "--accept")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "ann")
+        with self.assertRaises(subprocess.CalledProcessError):
+            git(root, "merge", "bob")
+        self.assertIn("FAIL  trace-lock.json has a merge conflict", run(root)[1])
+        code, out = run(root, "--accept")
+        self.assertEqual(code, 0, out)
+        out = run(root)[1]
+        self.assertIn("FAIL  FR-1 in PRD.md was reworded after RFC-010 was written against it", out)
+
+    def test_the_reviewer_sees_what_a_doctored_lock_hides(self):
+        root = committed()
+        edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
+        run(root, "--accept", "F1")
+        lock = root / "trace-lock.json"
+        honest = lock.read_text(encoding="utf-8")
+        self.assertIn("was: FR-1: Create a short link\n", run(root, "--since", "HEAD")[1])
+        without = json.loads(honest)
+        without["wording"] = {}
+        swapped = json.loads(honest)
+        swapped["wording"] = {m: t.replace("link that expires", "link") for m, t in swapped["wording"].items()}
+        lock.write_text(json.dumps(without), encoding="utf-8")
+        out = run(root, "--since", "HEAD")[1]
+        self.assertIn("was: FR-1: Create a short link\n", out)
+        self.assertIn("now: FR-1: Create a short link that expires\n", out)
+        lock.write_text(json.dumps(swapped), encoding="utf-8")
+        code, out = run(root, "--since", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  trace-lock.json is not readable, was edited by hand", out)
+
+    def test_setting_a_built_rfc_back_is_shown_to_the_reviewer(self):
+        root = committed()
+        edit(root, "RFCs/RFC-001-Core.md", "returns 201", "returns 200")
+        edit(root, "RFCS.md", "Reviewed -- PASS", "In progress")
+        self.assertIn("NOTE  RFC-001 was built and is not any more: its code still does what criteria 1 said before", run(root, "--since", "HEAD")[1])
+
+    def test_since_an_unknown_commit_or_with_links_removed_fails(self):
+        root = committed()
+        self.assertIn("FAIL  --since nowhere: git does not know that commit", run(root, "--since", "nowhere")[1])
+        lock = json.loads((root / "trace-lock.json").read_text(encoding="utf-8"))
+        del lock["links"]["F1"]
+        (root / "trace-lock.json").write_text(json.dumps(lock), encoding="utf-8")
+        self.assertIn("FAIL  trace-lock.json no longer records F1:FR-1", run(root, "--since", "HEAD")[1])
+
+    def test_a_tag_or_a_document_that_points_at_nothing_fails(self):
+        root = built_project()
+        tests = root / "tests/test_core.py"
+        tests.write_text("def test_x():  # RFC-001#9\n    pass\n", encoding="utf-8")
+        self.assertIn("FAIL  tests/test_core.py:1 names RFC-001#9, but RFC-001 has no criterion 9", run(root)[1])
+        tests.write_text("def test_x():  # RFC-1#2, RFC-7#1\n    pass\n", encoding="utf-8")
+        out = run(root)[1]
+        self.assertNotIn("RFC-1#2", out)
+        self.assertIn("there is no RFC-007", out)
+        edit(root, "RULES.md", "- **SEC-1**: Validate all input (NFR-2)", "")
+        self.assertIn("FAIL  SEC-1 is recorded in trace-lock.json but is gone", run(root)[1])
+
+    def test_since_on_a_branch_that_is_behind(self):
+        root = committed()
+        git(root, "checkout", "-qb", "stale")
+        git(root, "checkout", "-q", "main")
+        edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
+        run(root, "--accept", "F1")
+        git(root, "commit", "-qam", "ahead")
+        git(root, "checkout", "-q", "stale")
+        code, out = run(root, "--since", "main")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("NOTE", out)
+
+    def test_a_dropped_citation_is_shown_to_the_reviewer(self):
+        root = committed()
+        edit(root, "RFCs/RFC-001-Core.md", "ARCH-1, SEC-1", "ARCH-1")
+        run(root, "--accept", "RFC-001:SEC-1")
+        self.assertIn("NOTE  SEC-1 is no longer cited by, or gone together with, RFC-001", run(root, "--since", "HEAD")[1])
+
+    def test_since_without_git_or_a_prd_fails(self):
+        code, out = run(built_project(), "--since", "main")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  --since main needs git", out)
+        self.assertEqual(run(project({"notes.md": "x"}), "--since", "main")[0], 2)
+
+    def test_one_word_replaced_everywhere_is_one_failure_and_one_accept(self):
+        many = "".join(f"- **FR-{n}**: The system shall do {n}\n" for n in range(1, 31))
+        rows = "".join(f"| F{n} | Does {n} | Must | FR-{n} | Low | works |\n" for n in range(1, 31))
+        root = project({"PRD.md": "# PRD\n" + many + "- **FR-31**: The system stops\n",
+                        "FEATURES.md": "| ID | Feature | Priority | Source | Complexity | Acceptance Criteria |\n|---|---|---|---|---|---|\n" + rows + "| F31 | Stop | Must | FR-31 | Low | stops |\n"})
+        run(root, "--accept")
+        text = (root / "PRD.md").read_text(encoding="utf-8")
+        (root / "PRD.md").write_text(text.replace("system shall", "service shall").replace("system stops", "service never stops"), encoding="utf-8")
+        code, out = run(root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("2 failure(s)", out)
+        self.assertIn("'system' became 'service' in 30 places", out)
+        self.assertIn("in 30 link(s)", run(root, "--accept", "system=>service")[1])
+        out = run(root)[1]
+        self.assertIn("1 failure(s)", out)
+        self.assertIn("FR-31 in PRD.md was reworded", out)
+
+    def test_a_requirement_in_a_table_and_in_a_list(self):
+        prd = "# PRD\n| ID | Requirement |\n|---|---|\n| FR-1 | Locks for 15 minutes |\n| FR-2 | Redirect |\n\n- **NFR-1**: Fast\n- **NFR-2**: Safe\n\n## Open questions\n- FR-1: should it be configurable?\n"
+        root = project({**CLEAN, "PRD.md": prd})
+        run(root, "--accept")
+        edit(root, "PRD.md", "15 minutes", "15 seconds")
+        self.assertIn("FAIL  FR-1 in PRD.md was reworded", run(root)[1])
+
+    def test_started_as_a_command(self):
+        root = built_project()
+        done = subprocess.run([sys.executable, str(SCRIPT), str(root)], capture_output=True)
+        self.assertEqual((done.returncode, done.stderr), (0, b""), done.stdout)
+        edit(root, "PRD.md", "Create a short link", "Create a long link")
+        self.assertEqual(subprocess.run([sys.executable, str(SCRIPT), str(root)], capture_output=True).returncode, 1)
+
+    def test_a_console_that_is_not_utf8(self):
+        root = built_project()
+        edit(root, "PRD.md", "Create a short link", "Create a \u2192 link")
+        result = subprocess.run([sys.executable, str(SCRIPT), str(root)], capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252"})
+        self.assertNotIn(b"Traceback", result.stderr)
+        self.assertIn("Create a \u2192 link", result.stdout.decode("utf-8"))
+        (root / "PRD.md").write_text("# PRD\n- **FR-1**: x\n", encoding="utf-16")
+        self.assertIn("FAIL  PRD.md is not UTF-8", run(root)[1])
 
     def test_since_catches_a_removed_or_trimmed_lock_and_shows_what_was_accepted(self):
         root = built_project()
@@ -648,7 +879,7 @@ class SpecDriftTest(unittest.TestCase):
         root = built_project()
         edit(root, "RFCS.md", "Reviewed -- PASS", "\u2705 **Reviewed**")
         edit(root, "RFCs/RFC-001-Core.md", "returns 201", "returns 200")
-        self.assertIn("RFC-001 is marked as built", run(root)[1])
+        self.assertIn("FAIL  RFC-001 is marked as built", run(root)[1])
         edit(root, "RFCS.md", "\u2705 **Reviewed**", "Done")
         self.assertIn("gives RFC-001 the status 'Done', which nothing here knows", run(root)[1])
 

@@ -8,7 +8,7 @@ inputs:
     description: Folder that holds PRD.md
     default: "."
   tests:
-    description: Folder to search for tags such as RFC-003#7, if the tests are not under path
+    description: Folder to search for tags such as RFC-003#7, from the root of the repository, if the tests are not under path
     default: ""
 runs:
   using: composite
@@ -35,6 +35,7 @@ runs:
         fi
         code=0
         report="$(python3 -I "$CHECKER" "$PROJECT" ${options[@]+"${options[@]}"})" || code=$?
+        [ -n "$report" ] || { echo "::error::trace-check.py stopped without a report; this is a bug in it or a usage error, see the lines above"; exit 2; }
         # The documents are somebody else's text; none of it may act as a log command.
         token="trace-check-$RANDOM$RANDOM$RANDOM"
         echo "::stop-commands::$token"

@@ -13,7 +13,7 @@ The fixtures come from [`examples/url-shortener/before/`](../examples/url-shorte
 
 ## Results
 
-The first three cases, run once on 2026-11-17 with the plugin at 3.2.0 on Claude Code 2.1.326 and its default model: 3 runs per case and arm, $1.70 in all.
+Every case except `workflow-status-finds-reworded-specs`, run once on 2026-11-17 with the plugin at 3.2.0 on Claude Code 2.1.326 and its default model: 3 runs per case and arm, $1.70 in all.
 
 | Case | With the plugin | Without | Δ |
 |---|---|---|---|

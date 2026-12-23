@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/nurettincoban/ai-prd-workflow?style=flat&color=orange)](https://github.com/nurettincoban/ai-prd-workflow/stargazers)
 
-**[Install](#install)** · **[Add it to CI](#in-ci)** · **[The commands](#the-commands)** · **[A full run](examples/todo-cli/)** · **[Compared with Spec Kit and others](#compared-with)** · **[Evidence and limits](#evidence-and-limits)** · **[Website](https://nurettincoban.github.io/ai-prd-workflow/)**
+**[Use it on your own spec](#use-the-check-on-documents-you-wrote-yourself)** · **[Add it to CI](#in-ci)** · **[Install the prompts](#install-the-prompts)** · **[The commands](#the-commands)** · **[A full run](examples/todo-cli/)** · **[Compared with Spec Kit and others](#compared-with)** · **[Evidence and limits](#evidence-and-limits)** · **[Website](https://nurettincoban.github.io/ai-prd-workflow/)**
 
 English · [简体中文](README.zh-CN.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md)
 
@@ -38,7 +38,7 @@ sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
 python3 ../ai-prd-workflow/scripts/trace-check.py .             # see what the edit reached
 ```
 
-It also reports a problem nobody planted: one criterion that the example's test plan missed.
+It reports a second problem that nobody planted: one criterion that the example's test plan missed.
 
 **What you get**
 
@@ -55,7 +55,30 @@ It also reports a problem nobody planted: one criterion that the example's test 
 - **It answers the question before you edit.** `--impact FR-3` lists everything that rests on a requirement.
 - **It checks the ordinary things too.** Citations of IDs that do not exist, Must-have features no RFC covers, RFCs that depend on later ones, criteria without a planned test, an RFC marked Reviewed whose last review failed.
 
-It sees that wording changed, not whether the change matters. You or your agent decide that. The idea comes from requirements tools for safety-critical software, which call it a *suspect link* ([Doorstop](https://doorstop.readthedocs.io/en/v3.1/cli/validation.html) has it).
+**What it cannot see.** It compares wording, not meaning: you or your agent decide whether a change matters. It does not read your code either. It takes "built" from the Status in `RFCS.md`, and knows a test only by its tag. The idea comes from requirements tools for safety-critical software, such as [Doorstop](https://doorstop.readthedocs.io/), which call it a *suspect link*.
+
+### Use the check on documents you wrote yourself
+
+You do not need the prompts. The least it can follow is three files: requirements with IDs, a task that names the requirements it builds, and a list that says which tasks are built.
+
+```markdown
+<!-- PRD.md -->
+- **FR-1**: An invoice can be exported as CSV.
+
+<!-- RFCs/RFC-001-export.md -->
+**Requirements**: FR-1
+
+## Acceptance criteria
+
+1. The export has one row per line item
+
+<!-- RFCS.md -->
+| RFC | Status |
+|---|---|
+| RFC-001 | Implemented |
+```
+
+Copy [`trace-check.py`](scripts/trace-check.py) into the project, run it with `--accept` once, and commit `trace-lock.json`. From then on, changing CSV to XLSX fails until someone has reread RFC-001. Requirements can also be numbered `NFR-1`, `REQ-1` or `US-1`; it says so when it finds IDs it does not follow. If your documents look nothing like this, it is quicker to use another tool than to bend them.
 
 ### In CI
 
@@ -70,7 +93,7 @@ jobs:
       - uses: nurettincoban/ai-prd-workflow@main   # or pin a commit
 ```
 
-A pull request that changes a requirement and forgets the rest fails. One that deletes the lock file, or entries in it, fails too. Accepting is allowed, so the job summary lists what the pull request accepted, old wording beside new, for the reviewer to agree with:
+A pull request that changes a requirement and forgets the rest fails. One that deletes the lock file, or entries in it, fails too. An agent can accept without rereading, and no script can tell. So the job summary lists what the pull request accepted, old wording beside new, where a person sees it:
 
 ```
 Accepted since main. Whoever reviews this should agree that each was reread:
@@ -79,11 +102,11 @@ NOTE  FR-3, accepted for CLI-3, F8
         now: ... that id as done. It is an error to mark an already-done ...
 ```
 
-If your documents are not in the repository root, set `with: path: docs`, and `tests: tests` so it finds the tags.
+Without a committed `trace-lock.json` the check still finds broken references, but no rewording, and says so. If your documents are not in the repository root, set `path: docs` under `with:`, and `tests: tests` (from the repository root) so it finds the tags. When two branches conflict in the lock file, run `--accept` without IDs: it joins what both recorded and accepts nothing new.
 
-## Install
+## Install the prompts
 
-In Claude Code, install the plugin:
+The check works without them. They write the documents for you. In Claude Code, install the plugin:
 
 ```
 /plugin marketplace add nurettincoban/ai-prd-workflow
@@ -129,7 +152,7 @@ The full sequence, shown with the short names that `install.sh` gives the comman
 
 Run `/workflow-status` whenever you are unsure what comes next, and `/manage-changes` when requirements change.
 
-**Not every project needs every step.** The interview records the project's size, and the later commands scale to it. In two end-to-end planning runs on weekend-sized ideas, each came out at two RFCs and ten rules. To add a feature to code you already have, run `/document-existing` once, then `/manage-changes`, `/generate-rfcs` and `/implement-rfc`. If you already have a spec, start at `/verify-prd`.
+**Not every project needs every step.** The interview records the project's size, and the later commands scale to it. To add a feature to code you already have, run `/document-existing` once, then `/manage-changes`, `/generate-rfcs` and `/implement-rfc`. If you already have a spec, start at `/verify-prd`.
 
 ## The commands
 
@@ -151,7 +174,7 @@ A few rules hold it together:
 
 - **Plan, approve, then code.** `/implement-rfc` stops after the plan and waits for you.
 - **Review with fresh eyes.** `/review-rfc` will not review code written in the same conversation. In Claude Code it runs in a separate context automatically.
-- **IDs never change.** Requirements, features, rules, and RFCs cite each other by ID. [`scripts/trace-check.py`](scripts/trace-check.py) fails when a citation breaks, a Must-have feature has no RFC, or [the wording behind an ID changed](#how-the-check-works) after something was built on it. The commands run it for you.
+- **IDs never change.** Requirements, features, rules and RFCs cite each other by ID, and the commands run [the check](#how-the-check-works) for you.
 - **When files disagree,** `PRD.md` wins over `FEATURES.md`, which wins over `RULES.md`, then the RFCs. The commands say which file they followed, and flag the other for correction.
 
 ## Compared with
@@ -160,18 +183,18 @@ What each tool's own documentation said in December 2026:
 
 | | Checks the documents against each other | Notices a requirement reworded after the code was built | Runs in CI without a model |
 |---|---|---|---|
-| Agent plan mode | no, it plans one task and the plan ends with the session | no | no |
-| [Spec Kit](https://www.mintlify.com/github/spec-kit/commands/analyze) | yes: `/speckit.analyze`, an agent command run before implementing | not described | not described |
+| [Spec Kit](https://github.com/github/spec-kit) | yes: [`/speckit-analyze`](https://github.com/github/spec-kit/blob/main/templates/commands/analyze.md), an agent command | an agent command, [`/speckit-converge`](https://github.com/github/spec-kit/blob/main/templates/commands/converge.md), compares the code with the spec as it is now; "does **not** track changes" | not described |
 | [Kiro](https://kiro.dev/docs/specs/best-practices/) | you ask it to update the design, then sync the tasks | not automatic | not described |
 | [Coherence](https://github.com/fireharp/coherence), [spec-drift](https://docs.rs/crate/spec-drift/0.2.0) | code against docs: links, symbols, commands, examples | not at the level of one sentence | yes |
+| [Doorstop](https://github.com/doorstop-dev/doorstop/blob/develop/docs/cli/validation.md) | yes, by ID, for requirements kept one per file | yes, down to the requirement: the same idea, made for certified software | yes |
 | **This** | yes, by ID | **yes, down to the sentence, the code and its tests** | **yes** |
 
-Spec Kit and Kiro are far more widely used, and Kiro is built into an editor. If you want an agent that plans well and you never edit a spec after building, use those. The check works on any project whose documents use these file names and IDs, whoever wrote them.
+Spec Kit and Kiro are far more widely used, and Kiro is built into an editor. If you want an agent that plans well and you never edit a spec after building, use those. If you write requirements for an audit, use Doorstop. This is for the case in between: a few markdown files that an agent builds from and that keep changing.
 
 ## Evidence and limits
 
 - **The check reads real documents correctly.** [`measure-drift.py`](scripts/measure-drift.py) rewords, one at a time, each of the 521 lines in the two example projects that something else relies on. All 521 are flagged, and running the same edits a formatter would make flags none. CI repeats this on every push. It shows that the parser works, not how often real projects drift.
-- **It does not make an agent better at finding drift.** In [18 runs](evals/README.md#does-the-drift-check-help-an-agent), agents that were told to look found the changed requirements with or without it.
+- **It does not make an agent better at finding drift.** In [18 runs](evals/README.md#does-the-drift-check-help-an-agent), agents that were told to look found the changed requirements with or without it, and on one of the two projects slightly fewer with it.
 - **The review prompts do not beat a plain agent.** [Our eval run](evals/README.md#results) found no difference on reviewing a PRD or on keeping IDs, and a small one, 0.81 against 0.71 over three runs each, on finding contradictions across documents. You can [run it yourself](evals/).
 - **[todo-cli](examples/todo-cli/)** is a ten-line idea taken to reviewed code and 91 passing tests by Claude Sonnet 5.5, with nobody answering its questions. It is honest about the result: 56 rules for a 504-line program is too much process, and it predates scaling to the project's size.
 - **[url-shortener](examples/url-shortener/)** is a spec that looked finished, the problems in it, and the plan the commands made from it: 12 RFCs, no code.

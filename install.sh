@@ -214,7 +214,9 @@ install_scripts() {
     [ -d "$STAGE/$1/scripts" ] || return 0
     mkdir -p "$2/scripts"
     for file in "$STAGE/$1/scripts/"*; do
-        cmp -s "$file" "$2/scripts/${file##*/}" || cp "$file" "$2/scripts/"
+        cmp -s "$file" "$2/scripts/${file##*/}" && continue
+        [ ! -f "$2/scripts/${file##*/}" ] || echo "  updated  $2/scripts/${file##*/}"
+        cp "$file" "$2/scripts/"
     done
 }
 

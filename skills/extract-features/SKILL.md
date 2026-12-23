@@ -4,12 +4,10 @@ description: "Turn PRD.md into FEATURES.md: permanent feature IDs, MoSCoW priori
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:25f67c594ad2165ab0cc9e7b85d96f6daded8e5c75dcd046ffed82b46c3b9a4c"
+  checksum: "sha256:ffb2e6f4c7dd0fe700b8f21e856817838e734156efdf79f1928cab1d2b9bbd72"
 ---
 
-You are an expert product manager and technical lead tasked with extracting and organizing features from the Product Requirements Document (PRD.md, or the PRD provided in the conversation).
-
-Create a FEATURES.md file that lists every feature, organized by priority and category. This features list will be used by the development team for implementation planning.
+Write FEATURES.md: every feature the PRD (PRD.md, or the one provided in the conversation) asks for, with a priority and the requirements it comes from. `/generate-rfcs` plans the work from it.
 
 If PRD-REVIEW.md exists, read it too. Every High-impact finding in it must end up in a feature, an acceptance criterion, or an explicit Won't Have -- never silently dropped.
 
@@ -44,17 +42,17 @@ Extract and organize the features by:
 
 Write every feature as a row in a table with these columns: `| ID | Feature | Priority | Source | Complexity | Acceptance Criteria |`. Priority is Must, Should, Could or Won't; Source lists the PRD requirement IDs (FR-n, NFR-n) the feature comes from. Every PRD requirement must be the source of at least one feature, be carried by RULES.md as above, or be listed as Won't Have. Out-of-scope items get Won't Have rows only where the PRD's scope is in doubt; for a Small product, list them on one line under the tables instead. Group the tables by category.
 
-First, provide a brief overview of the product based on the PRD. Then create the FEATURES.md content with a summary section showing feature counts by priority and category.
+End FEATURES.md with a summary of feature counts by priority and category. An overview of the product belongs in your reply, not in the file: PRD.md already has one.
 
-If FEATURES.md has a Status column (written by `/document-existing`), keep it, and keep every `Implemented` feature as it is unless the PRD says that behavior changes.
+If FEATURES.md has a Status column (written by `/document-existing`), keep it, give new rows the Status `Planned`, and keep every `Implemented` feature as it is unless the PRD says that behavior changes.
 
 Feature IDs are permanent. If FEATURES.md already exists, preserve every existing ID and its meaning; new features take the next unused number, and removed features are marked [REMOVED] rather than deleted or recycled. Never renumber -- the RFCs cite these IDs by number.
 
 ## SELF-CHECK BEFORE FINISHING
 
-- Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
+- Recount every summary table from the actual content, in every file you edited. Never carry a count forward from earlier in your own output.
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
-- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
+- If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others to the user with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
 - Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.
