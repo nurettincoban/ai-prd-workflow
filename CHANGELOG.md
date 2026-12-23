@@ -8,24 +8,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 A lockfile for your spec. The first eval run showed that the review prompts find nothing a plain agent misses, so this release puts the weight on what a prompt cannot do: noticing, without being asked, that a requirement changed under code that was already built on it.
 
-### Added
-- **Spec drift check.** `trace-check.py --accept` records in `trace-lock.json` the wording that every feature, rule, RFC, test plan section and built RFC relies on. When it changes, the check fails, shows the old and new wording, and names what was written against it, until each is reread and accepted: `--accept RFC-001:SEC-3` for one change, `--accept RFC-001` for all of them. `--accept` without IDs only records what is new and never accepts a change. A dropped citation, a deleted criterion and a vanished rule or RFC fail too; a criterion that changes under unfinished code is a warning. Formatting, Status values and Implementation Notes do not count as changes
-- `trace-check.py --impact <ID>` lists everything downstream of a requirement, rule, feature or RFC, down to the code and tagged tests. `/manage-changes` starts its impact analysis from it
-- Tests can name the criterion they prove (`RFC-003#7`), and `/implement-rfc` now writes those tags. The check fails on a tag for a criterion that does not exist, warns about criteria no test names, and lists the tests to revisit when a criterion changes
-- `trace-check.py` fails when an RFC's section in TEST-STRATEGY.md has no row for one of its criteria, or has a row for one that does not exist. It found one such gap in the shipped todo-cli example, and none in the other 17 sections
-- `action.yml`: the check as a GitHub Action. With `--since`, it compares the lock file with the base branch: a pull request that deletes the file or entries in it fails, and what it accepted is listed, old wording beside new, for the reviewer
-- `--tests` for projects whose tests are outside the folder that holds PRD.md
-- `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm
-- The check works on documents written without the prompts: PRD.md, RFCs/ and RFCS.md are enough, requirements may also be numbered `REQ-n` or `US-n`, and IDs it does not follow are named instead of ignored
-- One word replaced in many requirements is one failure and one `--accept 'old=>new'`. A merge conflict in the lock file is joined by `--accept`, which accepts nothing new while doing so
-- A built RFC that the check cannot follow, because it names no requirement, has no numbered criteria or no Status, fails instead of passing in silence. `FR-1 to FR-3` cites FR-2 too, and every definition of an ID counts, so a summary cannot hide an edit to the requirement
-- With `--since`, work that is not recorded in the lock file fails, as with any lock file
-- Ordinary edits stay quiet: a table of contents, a release plan that names IDs, a commented-out line, a new or updated progress column (status, owner, sprint, ...), starting work on an RFC. Criteria without numbers are followed as one block, so a project with finished, hand-written RFCs can adopt the check as it is
+### Added: the check
+- **Spec drift check.** `trace-check.py --accept` records in `trace-lock.json` the wording that every feature, rule, RFC, test plan section and built RFC relies on. When it changes, the check fails, shows the old and new wording, and names what was written against it, until each is reread and accepted: `--accept RFC-001:SEC-3` for one change, `--accept RFC-001` for all of them. `--accept` without IDs only records what is new and never accepts a change
+- **A GitHub Action** (`action.yml`). With `--since`, it compares the lock file with the base branch: a pull request that deletes the file or entries in it, or does not record new work, fails, and what it accepted is listed, old wording beside new, for the reviewer
+- **It works on documents written without the prompts.** PRD.md, RFCs/ and RFCS.md are enough. Requirements may be numbered `FR-`, `NFR-`, `REQ-` or `US-`, also as `REQ-AUTH-001` or `FR-2.1`; `FR-1 to FR-3` cites FR-2 too; criteria may be numbered, bulleted, checkboxes or a table, and text without a number is followed too
+- **It does not pass what it cannot follow.** A built RFC that names no requirement, or has no criteria or no Status, fails. Citations of requirements that PRD.md does not define, criteria that share a number, and rules with a reserved prefix fail as well
+- `--impact <ID>` lists everything downstream of a requirement, rule, feature or RFC, down to the code and tagged tests
+- Tests can name the criterion they prove (`RFC-003#7`). The check fails on a tag for a criterion that does not exist, warns about criteria no test names, and lists the tests to revisit when a criterion changes. `--tests` is for tests outside the folder that holds PRD.md
+- An RFC's section in TEST-STRATEGY.md must have a row for each of its criteria and none for others. That found one gap in the shipped todo-cli example
+- One word replaced in many requirements is one failure and one `--accept 'old=>new'`. A merge conflict in the lock file is joined by `--accept`
 - An RFC marked Reviewed fails while a **(blocking)** follow-up against it is open
-- An eval case, `workflow-status-finds-reworded-specs`, that measures drift with and without the workflow. Not run yet
+- `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm
+
+### Added: everything else
 - `evals/README.md`: a comparison of 18 subagent runs. Agents with the script found no more changed requirements than agents without it, and on one fixture slightly fewer
+- An eval case, `workflow-status-finds-reworded-specs`, that measures drift with and without the workflow. Not run yet
 - `/create-prd` works without a person: it reads the idea from a file, records what it would have asked as assumptions, and runs the check on its own output
-- The check fails when any document cites a requirement PRD.md does not define, when two criteria share a number, and when a rule uses a prefix that means something else (`CODE-1`, `RFC-1`). It warns when it cannot read an RFC's criteria instead of passing in silence, and it reads more ways of writing requirements and criteria (`- **AC-1**: ...`, checkboxes, tables, bold numbers) and ignores fenced code
 
 ### Changed
 - `/review-rfc` treats code built from a spec that has since changed as blocking, and does not accept the change itself

@@ -91,6 +91,10 @@ Every one of those has shipped as a real bug: a review record no command produce
 - **Silence must mean "nothing changed".** Agents trust a quiet check: in one comparison they missed a change only because the script said nothing about an unfinished RFC. What it cannot read, or does not fail on, it reports as a warning.
 - **An RFC whose predecessor changed is a warning, not a failure.** Most RFCs use a small part of a predecessor. So is a criterion that changed under an RFC still being built.
 
+### What the check ignores
+
+`trace-check.py` does not count these as a change of wording: emphasis, backticks, line breaks, list markers, checkboxes, heading levels, HTML comments, and table columns named status, state, owner, assignee, estimate, effort, points, complexity, sprint, milestone, release, due, date, progress, notes, comments, issue, ticket, jira, link or pr (`PROGRESS_COLUMNS`). Every name in that list is a place where an edit passes unseen, so add one only when it can never hold what a requirement asks for.
+
 `python3 scripts/measure-drift.py` rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm. Run it after touching the parsing in `trace-check.py`.
 
 ## README Translations

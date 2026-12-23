@@ -4,7 +4,7 @@ description: "Turn PRD.md into FEATURES.md: permanent feature IDs, MoSCoW priori
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:bc68fdb4827d5fac39cb3a1a6a82fbc39faa74a47496eea1c7fd3c58165594f6"
+  checksum: "sha256:30a933e9a41052c056561dc3e38087149493c09dbd6adb5b2c453dd7f75c1d20"
 ---
 
 Write FEATURES.md: every feature the PRD (PRD.md, or the one provided in the conversation) asks for, with a priority and the requirements it comes from. `/generate-rfcs` plans the work from it.
@@ -21,7 +21,7 @@ An assumption fills a gap. It may never weaken or contradict a requirement or go
 
 Extract and organize the features by:
 
-1. FEATURE IDENTIFICATION AND CATEGORIZATION:
+1. FEATURE IDS:
    - Assign a unique identifier of exactly the form F1, F2, F3 -- `trace-check.py` reads that form
 
 2. PRIORITIZATION:
@@ -52,5 +52,5 @@ Feature IDs are permanent. If FEATURES.md already exists, preserve every existin
 - Recount every summary table from the actual content, in every file you edited.
 - Check that every ID you cite -- requirement, feature, rule, RFC -- is about what the surrounding text says it is about. A valid but wrong ID is the dangerous case: nothing looks malformed, and no script can tell.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it.
-- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. For something that was reworded later it prints what to reread and what to accept: fix what no longer holds first, because accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for.
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. For something that was reworded later it prints what to reread and what to accept: fix what no longer holds first, because accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for. `TESTS-` items are accepted only by `/test-strategy`, and `CODE-` items only by `/implement-rfc` for its own RFC: they are the list of rework still to do, and accepting one from another command erases it.
 - Report these checks in your reply, not in the file you wrote.

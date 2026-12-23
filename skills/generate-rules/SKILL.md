@@ -4,7 +4,7 @@ description: "Write RULES.md, the project standards the AI must follow, with reg
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:2df261c2edfc58e815a80d195468d9af5c062c52879ec3169375d85c7c332573"
+  checksum: "sha256:dff0ee5c55bce00742c6abe2ffaa892b34d5b4a47fd39a72f00f612e416b03cc"
 ---
 
 Write RULES.md from PRD.md and FEATURES.md, or from the documents provided in the conversation. If PRD-REVIEW.md exists, read it as well: the decisions recorded there constrain the rules.
@@ -44,7 +44,7 @@ Generate the RULES.md by:
 4. EVERY RULE MUST BE CHECKABLE:
    - Write a rule only if a reviewer could point at a line of code that breaks it. "Write clean, maintainable code" fails that test; "Functions that touch the database take a transaction parameter" passes
    - A rule applies to every RFC. How one command or feature behaves is an acceptance criterion in FEATURES.md or an RFC, not a rule, and a test case ("a test adds two tasks and removes one") is not a rule either. Rules that restate behavior become a second copy of the spec that outranks the RFCs, and the RFCs then need exceptions to it
-   - Never write a rule whose only source is an assumption, except the stack itself: when neither PRD nor code fixes the language and nobody can answer, every RFC still needs the same one, so write one rule marked **(assumption)** and list it under Open Questions. A guess written as a rule gets a permanent ID, outranks the RFCs, and is enforced by every review; leave it as an open question instead
+   - Never write a rule whose only source is an assumption: a guess written as a rule gets a permanent ID, outranks the RFCs and is enforced by every review. Leave it as an open question. The one exception is the stack: when neither PRD nor code fixes the language and nobody can answer, every RFC still needs the same one, so write one rule marked **(assumption)** and list it under Open Questions
    - Never write two rules that check the same thing
    - The categories above are prompts, not quotas. With no existing code and no mandated stack, a short RULES.md is correct: for a Small product, about ten rules; leave out a category that has nothing project-specific to say
    - Do not restate priorities or phasing here: they live in FEATURES.md and RFCS.md, and a second copy drifts
@@ -63,5 +63,5 @@ RULES.md holds the rules and nothing else. An overview of the project, if you gi
 - Recount every summary table from the actual content, in every file you edited.
 - Check that every ID you cite -- requirement, feature, rule, RFC -- is about what the surrounding text says it is about. A valid but wrong ID is the dangerous case: nothing looks malformed, and no script can tell.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it.
-- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. For something that was reworded later it prints what to reread and what to accept: fix what no longer holds first, because accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for.
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. For something that was reworded later it prints what to reread and what to accept: fix what no longer holds first, because accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for. `TESTS-` items are accepted only by `/test-strategy`, and `CODE-` items only by `/implement-rfc` for its own RFC: they are the list of rework still to do, and accepting one from another command erases it.
 - Report these checks in your reply, not in the file you wrote.

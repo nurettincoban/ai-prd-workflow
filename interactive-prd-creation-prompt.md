@@ -48,7 +48,7 @@ Always ask, early: **does something like this already exist -- a prototype, a wo
 
 ## Final PRD Delivery
 
-Then:
+When no question left would change what gets built, or I say it is enough:
 
 1. Save the PRD as `PRD.md` in the current directory
 2. Reread it once as somebody who was not in this conversation: every goal has a requirement that carries it, every ID it cites is defined in it, and nothing I did not say is written as if I had. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project and fix every FAIL

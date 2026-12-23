@@ -18,7 +18,7 @@ English · [简体中文](README.zh-CN.md) · [Türkçe](README.tr.md) · [日�
 
 Your agent built the code from the requirements. Then someone changed one sentence in the requirements. Every link still resolves, the tests still pass, and the code now does the opposite of what the spec says. The next agent believes whichever file it opens first.
 
-This repository makes that fail:
+This repository fails the build until someone has reread what was built on that sentence:
 
 ```
 FAIL  FR-3 in PRD.md was reworded after CLI-3 (rule), F8 (feature), NAME-2 (rule) were written against it
@@ -51,7 +51,7 @@ No spec yet? [Start with the prompts](#install-the-prompts); the check comes wit
 
 ## How the check works
 
-`trace-check.py --accept` writes `trace-lock.json`, which you commit. It holds the sentence each document and each built task was written against. When a sentence changes, everything written against the old one fails until someone has reread it and accepted the new wording, one item at a time. Formatting, status changes and notes do not count as changes.
+`trace-check.py --accept` writes `trace-lock.json`, which you commit. It holds the wording of every requirement, rule, feature and acceptance criterion that something else was written against. When one changes, everything written against the old wording fails until someone has reread it and accepted the new one, item by item. Formatting does not count as a change, nor do table columns that track work: status, owner, dates, links and [the like](CONTRIBUTING.md#what-the-check-ignores).
 
 - **It follows the change down to the tests.** Tag a test with the criterion it proves (`RFC-003#7`), and a reworded criterion names the test files to revisit. (The todo-cli example predates these tags, so the run above stops at the test plan.)
 - **Ask before you edit.** `--impact FR-3` lists everything that rests on a requirement.
@@ -82,7 +82,7 @@ You do not need the prompts. The least it can follow is three files: requirement
 
 Copy [`trace-check.py`](scripts/trace-check.py) into the project, run it with `--accept` once, and commit `trace-lock.json`. From then on, changing CSV to XLSX fails until someone has reread RFC-001 and accepted it with `--accept RFC-001:FR-1`.
 
-What it needs, and says when it is missing: requirements numbered `FR-`, `NFR-`, `REQ-` or `US-`; for each task the requirements it builds (or `none`) and an `## Acceptance criteria` section, numbered if a test should be able to name one; and a Status. A Status it does not know counts as built. If a built task cannot be followed, the check fails; a silent pass would look like approval. If your documents look nothing like this, it is quicker to use another tool than to bend them.
+What it needs, and says when it is missing: requirements numbered `FR-`, `NFR-`, `REQ-` or `US-` (`REQ-AUTH-001` and `FR-2.1` work too); for each task the requirements it builds (or `none`) and an `## Acceptance criteria` section, numbered if a test should be able to name one; and a Status. A Status it does not know counts as built. Text in the criteria section that has no number is followed as well, under the name `rest`. If a built task cannot be followed, the check fails; a silent pass would look like approval. If your documents look nothing like this, it is quicker to use another tool than to bend them.
 
 ### In CI
 
@@ -107,6 +107,7 @@ NOTE  FR-3, accepted for CLI-3, F8, NAME-2
 ```
 
 - **Commit `trace-lock.json` first.** Without it the check still finds broken references, but no rewording, and says so. Once it is there, a pull request that adds a document or finishes a task without recording it fails too, as with any lock file.
+- **It guards pull requests only.** A direct push can replace the lock file unseen, so protect the branch.
 - **Documents in a subfolder?** Set `path: docs` under `with:`, and `tests: tests` (from the repository root) so it finds the tags.
 - **Two branches that both add work usually conflict in the lock file.** Merge as usual, then run `--accept` without IDs: it joins what both recorded and accepts nothing new.
 
@@ -118,11 +119,13 @@ What each tool's own documentation said in December 2026:
 |---|---|---|---|
 | [Spec Kit](https://github.com/github/spec-kit) | yes: [`/speckit-analyze`](https://github.com/github/spec-kit/blob/main/templates/commands/analyze.md), an agent command | an agent command, [`/speckit-converge`](https://github.com/github/spec-kit/blob/main/templates/commands/converge.md), compares the code with the spec as it is now; "does **not** track changes" | not described |
 | [Kiro](https://kiro.dev/docs/specs/best-practices/) | you ask it to update the design, then sync the tasks | not automatic | not described |
-| [Coherence](https://github.com/fireharp/coherence), [spec-drift](https://docs.rs/crate/spec-drift/0.2.0) | code against docs: links, symbols, commands, examples | not at the level of one sentence | yes |
-| [Doorstop](https://github.com/doorstop-dev/doorstop/blob/develop/docs/cli/validation.md) | yes, by ID, for requirements kept one per file | yes, down to the requirement: the same idea, made for certified software | yes |
-| **This** | yes, by ID | **yes, per sentence; it names the built tasks and tagged tests to reread** | **yes** |
+| `git diff` with a CODEOWNERS rule on the spec | no | a person sees the edit; nothing names what was built on it, and nothing stays open after the merge | yes |
+| [Coherence](https://github.com/fireharp/coherence), [spec-drift](https://docs.rs/crate/spec-drift/0.2.0) | code against docs: links, symbols, commands, examples | not for a single requirement | yes |
+| [OpenFastTrace](https://github.com/itsallcode/openfasttrace/blob/main/doc/user_guide.md) | yes, by ID, down to tags in the source code | yes, once the author raises the revision number by hand | yes |
+| [Doorstop](https://github.com/doorstop-dev/doorstop/blob/develop/docs/cli/validation.md) | yes, by ID, for requirements kept one per file | yes: the same idea, made for certified software. [Requiem](https://danieleades.github.io/requiem/maintaining/fingerprints.html) is a younger tool of the same kind | yes |
+| **This** | yes, by ID | **yes, per requirement and per criterion; it names the built tasks and tagged tests to reread** | **yes** |
 
-Spec Kit and Kiro are far more widely used, and Kiro is built into an editor. If you want an agent that plans well and you never edit a spec after building, use those. This check does not read Spec Kit's `specs/` folders; the documents have to look like the three files above. If you write requirements for an audit, use Doorstop. This is for the case in between: a few markdown files that an agent builds from and that keep changing.
+Spec Kit and Kiro are far more widely used, and Kiro is built into an editor. If you want an agent that plans well and you never edit a spec after building, use those. This check does not read Spec Kit's `specs/` folders; the documents have to look like the three files above. If you write requirements for an audit, or do not mind one file per requirement, use Doorstop. This is for the case in between: a few ordinary markdown files that an agent builds from and that keep changing.
 
 ## Evidence and limits
 

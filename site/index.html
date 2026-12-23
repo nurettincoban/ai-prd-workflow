@@ -127,7 +127,8 @@ h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; letter-spacing: -.025
   border-radius: 8px; padding: 14px 52px 14px 16px; margin: 0 0 12px;
   font-size: 14px; line-height: 1.6; overflow-x: auto; white-space: pre;
 }
-@media (max-width: 600px) { .code { padding: 44px 16px 14px; } .hero .code { white-space: pre-wrap; font-size: 12.5px; } }
+@media (max-width: 600px) { .code { padding: 44px 16px 14px; } .hero .code { font-size: 12.5px; } }
+.hero .code { white-space: pre-wrap; }
 .code .c { color: #8f8a80; }
 .copy {
   position: absolute; top: 8px; right: 8px;
@@ -210,11 +211,12 @@ footer .langs a { margin-right: 10px; }
   <div class="wrap hero">
     <p class="eyebrow">For projects built with AI coding agents</p>
     <h1>A lockfile for your spec.</h1>
-    <p class="lede">Your agent built the code from the requirements. Then someone changed one sentence in the requirements. Every link still resolves, the tests still pass, and the code now does the opposite of what the spec says. This makes that fail, in your agent and in CI.</p>
+    <p class="lede">Your agent built the code from the requirements. Then someone changed one sentence in the requirements. Every link still resolves, the tests still pass, and the code now does the opposite of what the spec says. This fails the build until someone has reread what was built on that sentence.</p>
     <pre class="code">FAIL  FR-3 in PRD.md was reworded after CLI-3 (rule), F8 (feature), NAME-2 (rule) were written against it
         was: ... that id as done. It is not an error to mark an already-done ...
         now: ... that id as done. It is an error to mark an already-done ...
-        built on those: RFC-002 with its test plan and code, RFC-003 with its test plan and code, RFC-004 with its test plan and code</pre>
+        built on those: RFC-002 with its test plan and code, RFC-003 with its test plan and code, RFC-004 with its test plan and code
+        reread each, fix what no longer holds, then: --accept CLI-3:FR-3 F8:FR-3 NAME-2:FR-3</pre>
     <div class="hero-ctas">
       <a class="btn primary" href="#drift">Try it in a minute</a>
       <a class="btn" href="#install">Install the prompts</a>
@@ -233,7 +235,7 @@ cp -r ai-prd-workflow/examples/todo-cli td && cd td
 python3 ../ai-prd-workflow/scripts/trace-check.py . --accept    <span class="c"># record the project as it stands</span>
 sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
 python3 ../ai-prd-workflow/scripts/trace-check.py .             <span class="c"># see what the edit reached</span></pre>
-      <p class="section-lede" style="margin:28px 0 0"><code>trace-lock.json</code>, which you commit, holds the sentence each document and each built task was written against. When a sentence changes, everything written against the old one fails until someone has reread it and accepted the new wording. Formatting does not count as a change.</p>
+      <p class="section-lede" style="margin:28px 0 0"><code>trace-lock.json</code>, which you commit, holds the wording of every requirement, rule, feature and criterion that something else was written against. When one changes, everything written against the old wording fails until someone has reread it and accepted the new wording. Formatting does not count as a change.</p>
       <div class="rules">
         <div class="rule"><h3>Down to the tests</h3><p>Tag a test with the criterion it proves, <code>RFC-003#7</code>, and a reworded criterion names the test files to revisit.</p></div>
         <div class="rule"><h3>Before you edit</h3><p><code>--impact FR-3</code> lists everything that rests on a requirement.</p></div>
@@ -268,8 +270,10 @@ jobs:
           <tbody>
             <tr><td><a href="https://github.com/github/spec-kit">Spec Kit</a></td><td>an agent command, <code>/speckit-converge</code>, compares the code with the spec as it is now; <code>/speckit-analyze</code> checks its documents against each other</td><td>not described</td></tr>
             <tr><td><a href="https://kiro.dev/docs/specs/best-practices/">Kiro</a></td><td>you ask it to update the design, then sync the tasks</td><td>not described</td></tr>
+            <tr><td><code>git diff</code> with a CODEOWNERS rule</td><td>a person sees the edit; nothing names what was built on it</td><td>yes</td></tr>
+            <tr><td><a href="https://github.com/itsallcode/openfasttrace">OpenFastTrace</a></td><td>yes, once the author raises the revision number by hand</td><td>yes</td></tr>
             <tr><td><a href="https://github.com/doorstop-dev/doorstop">Doorstop</a></td><td>yes, for requirements kept one per file: the same idea, made for certified software</td><td>yes</td></tr>
-            <tr><td><strong>This</strong></td><td><strong>yes, per sentence; it names the built tasks and tagged tests to reread</strong></td><td><strong>yes</strong></td></tr>
+            <tr><td><strong>This</strong></td><td><strong>yes, per requirement and per criterion; it names the built tasks and tagged tests to reread</strong></td><td><strong>yes</strong></td></tr>
           </tbody>
         </table>
       </div>

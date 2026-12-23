@@ -165,6 +165,7 @@ class TraceCheckTest(unittest.TestCase):
         files["RFCs/RFC-003-Nodeps.md"] = "**Features**: F2\n"
         files["RFCS.md"] = "| RFC | Status |\n|---|---|\n| RFC-001 | Reviewed |\n| RFC-002 | Implemented |\n| RFC-004 | Not started |\n"
         del files["reviews/REVIEW-RFC-001.md"]
+        files["reviews/README.md"] = "# Reviews\n"
         code, out = run(project(files))
         self.assertEqual(code, 1, out)
         for expected in [
@@ -181,7 +182,7 @@ class TraceCheckTest(unittest.TestCase):
             "FAIL  RFCS.md does not list RFC-003",
             "FAIL  RFCS.md lists RFC-004, which has no file in RFCs/",
             "FAIL  RFCS.md marks RFC-001 as Reviewed, but reviews/REVIEW-RFC-001.md does not exist",
-            "RFC-002 implemented, not reviewed (/review-rfc)",
+            "no review record for RFC-002 (/review-rfc)",
         ]:
             self.assertIn(expected, out)
 
@@ -904,6 +905,106 @@ class SpecDriftTest(unittest.TestCase):
         run(root, "--accept", "CODE-1:all")
         self.assertEqual(run(root)[0], 0, run(root)[1])
 
+    HAND = {"PRD.md": "# P\n\n1. **FR-1**: An invoice can be exported as CSV.\n2. **FR-2**: An invoice can be printed.\n",
+            "RFCS.md": "| RFC | Status |\n|---|---|\n| RFC-001 | Implemented |\n",
+            "RFCs/RFC-001-a.md": "# RFC-001\n**Requirements**: FR-1,\nFR-2\n\n## Acceptance criteria\n\nAll of these hold:\n\n1. One row per item\n2. Totals are right\n\n"
+                                 "The file must be UTF-8 with a BOM.\n\n- Empty invoices give a header only\n\n### Edge cases\n\n- Negative amounts get a minus sign\n\n"
+                                 "```\nid,total\n```\n\n| Case | Result |\n|---|---|\n| No tax | blank |\n\n## Import\n\n### Acceptance criteria\n\n3. It rejects bad rows\n"}
+
+    def hand_written(self, **changes):
+        root = project({**self.HAND, **{k.replace("_", "/").replace("RFC/001", "RFC-001"): v for k, v in changes.items()}})
+        run(root, "--accept")
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        return root
+
+    def test_nothing_in_a_criteria_section_changes_unseen(self):
+        """Text between, below or outside the numbers, and a second section."""
+        for old, new, key in [("with a BOM", "without a BOM", "rest"), ("header only", "empty file", "rest"), ("a minus sign", "parentheses", "rest"),
+                              ("id,total", "id;total", "rest"), ("| blank |", "| zero |", "rest"), ("rejects bad", "accepts bad", "3"), ("One row", "Two rows", "1")]:
+            with self.subTest(new):
+                root = self.hand_written()
+                edit(root, "RFCs/RFC-001-a.md", old, new)
+                code, out = run(root)
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"--accept CODE-001:{key}", out)
+                run(root, "--accept", f"CODE-001:{key}")
+                self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_citations_on_wrapped_lines_in_lists_and_in_prose(self):
+        for line in ("**Requirements**: FR-1,\nFR-2", "**Requirements**: FR-1\n  and see\n**Implements**: x\n\nImplements FR-2.",
+                     "**Requirements**:\n- FR-1\n- FR-2", "**Requirements**:\n\n* [FR-1](x)\n* [FR-2](y)", "Implements FR-1 and FR-2."):
+            with self.subTest(line):
+                root = project({**self.HAND, "RFCs/RFC-001-a.md": self.HAND["RFCs/RFC-001-a.md"].replace("**Requirements**: FR-1,\nFR-2", line)})
+                run(root, "--accept")
+                self.assertEqual(run(root)[0], 0, run(root)[1])
+                edit(root, "PRD.md", "be printed", "be faxed")
+                self.assertIn("FAIL  FR-2 in PRD.md was reworded", run(root)[1])
+
+    def test_a_roadmap_in_the_index_does_not_switch_the_check_off(self):
+        index = self.HAND["RFCS.md"]
+        roadmap = "| Phase | RFC | Status |\n|---|---|---|\n| 2 | RFC-001 follow-up | Planned |\n\n"
+        both = roadmap.replace(" follow-up", "")
+        for text, said in ((roadmap + index, False), (index + "\n" + roadmap, False), (both + index, True), (index + "\n" + both, True)):
+            root = project({**self.HAND, "RFCS.md": text})
+            run(root, "--accept")
+            self.assertEqual("gives RFC-001 two statuses, 'Implemented' and 'Planned'" in run(root)[1], said)
+            edit(root, "RFCs/RFC-001-a.md", "One row", "Two rows")
+            self.assertEqual(run(root)[0], 1)
+
+    def test_a_question_about_a_requirement_does_not_replace_it(self):
+        root = self.hand_written()
+        with (root / "PRD.md").open("a", encoding="utf-8") as f:
+            f.write("\n## Open questions\n\n### FR-1: which delimiter?\n\nComma, probably.\n")
+        self.assertEqual(run(root)[0], 1)
+        run(root, "--accept", "RFC-001:FR-1")
+        edit(root, "PRD.md", "as CSV", "as XLSX")
+        self.assertIn("FAIL  FR-1 in PRD.md was reworded", run(root)[1])
+
+    def test_an_item_put_in_above_changes_no_requirement(self):
+        root = self.hand_written()
+        edit(root, "PRD.md", "1. **FR-1**", "1. **FR-3**: An invoice has a number.\n2. **FR-1**")
+        edit(root, "PRD.md", "2. **FR-2**", "3. **FR-2**")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_ids_with_an_area_a_sub_number_or_a_letter(self):
+        for one, two in (("REQ-AUTH-001", "REQ-AUTH-002"), ("FR-2.1", "FR-2.2"), ("FR-1", "FR-1.1"), ("NFR-12a", "NFR-12b")):
+            with self.subTest(one):
+                root = project({k: v.replace("FR-1", "@1").replace("FR-2", "@2").replace("@1", one).replace("@2", two) for k, v in self.HAND.items()})
+                run(root, "--accept")
+                code, out = run(root)
+                self.assertEqual(code, 0, out)
+                self.assertIn("2 requirements", out)
+                edit(root, "PRD.md", "be printed", "be faxed")
+                out = run(root)[1]
+                self.assertIn(f"FAIL  {two} in PRD.md was reworded", out)
+                self.assertNotIn(f"FAIL  {one} in", out)
+                self.assertEqual(run(root, "--accept", f"RFC-001:{two}")[0], 0)
+                self.assertEqual(run(root)[0], 0, run(root)[1])
+        module = {}
+        exec(compile(SCRIPT.read_text(encoding="utf-8").split("def main()")[0], "x", "exec"), module)
+        self.assertEqual(module["cited_ids"](module["REQUIREMENT"], "FR-2.1 to FR-2.3, REQ-AUTH-001\u2013003. FR-7."),
+                         ["FR-2.1", "FR-2.2", "FR-2.3", "REQ-AUTH-001", "REQ-AUTH-002", "REQ-AUTH-003", "FR-7"])
+
+    def test_a_status_without_latin_letters_or_a_review_folder(self):
+        for status, words in (("\u2705", "which nothing here knows"), ("\u5b8c\u4e86", "which nothing here knows"), ("Reviewed", "0 warning(s)"), ("Shipped", "0 warning(s)")):
+            root = project({**self.HAND, "RFCS.md": self.HAND["RFCS.md"].replace("Implemented", status)})
+            run(root, "--accept")
+            code, out = run(root)
+            self.assertEqual(code, 0, out)
+            self.assertIn(words, out)
+            edit(root, "RFCs/RFC-001-a.md", "One row", "Two rows")
+            self.assertEqual(run(root)[0], 1, status)
+
+    def test_a_conflict_nobody_can_read_is_said(self):
+        root = built_project()
+        with (root / "RFCS.md").open("a", encoding="utf-8") as f:
+            f.write("\n## Open conflicts\n\n1. RFC-001 and FR-1 disagree about the code.\n2. **C2** (Note, open): RFC-002 is vague\n")
+        self.assertIn("1 of the entries under Open conflicts", run(root)[1])
+
+    def test_the_version_is_the_released_one(self):
+        self.assertEqual(run(SCRIPT.parent, "--version"), (0, "trace-check " + re.search(r'^VERSION="(.*)"', (SCRIPT.parent.parent / "install.sh").read_text(), re.M).group(1) + "\n"))
+
     def test_ranges_and_numbers_in_other_shapes(self):
         rfc = "# RFC-1\n**Requirements**: FR-1\u20133\n\n## Acceptance criteria\n\n1.1 One\n"
         root = project({"PRD.md": "# P\n- **FR-1**: a\n- **FR-2**: b\n- **FR-3**: c\n", "RFCs/RFC-1-a.md": rfc.replace("1.1 One", "1.1. One\n1.2. Two\n1.3. Three"),
@@ -1063,8 +1164,8 @@ class SpecDriftTest(unittest.TestCase):
         edit(root, "RFCS.md", "Reviewed -- PASS", "\u2705 **Reviewed**")
         edit(root, "RFCs/RFC-001-Core.md", "returns 201", "returns 200")
         self.assertIn("FAIL  RFC-001 is marked as built", run(root)[1])
-        edit(root, "RFCS.md", "\u2705 **Reviewed**", "Done")
-        self.assertIn("gives RFC-001 the status 'Done', which nothing here knows", run(root)[1])
+        edit(root, "RFCS.md", "\u2705 **Reviewed**", "Live")
+        self.assertIn("gives RFC-001 the status 'Live', which nothing here knows", run(root)[1])
 
     def test_a_moved_criterion_number_is_said_to_have_moved(self):
         root = built_project()

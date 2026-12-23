@@ -4,7 +4,7 @@ description: "Review PRD.md for gaps, contradictions and unverifiable claims, wr
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:358fe614f0e7b767436188dcc94c4aea0797cbc72b1c3080d7ab2f7e5204839a"
+  checksum: "sha256:e08f2cbf3f9c8479fe9aae89f50f646597e2efae28c2e12b6f49ff341355f5f3"
 ---
 
 Review `PRD.md` in the current directory: find what is missing, contradictory or impossible, and fix what its own text or the user can settle. If it does not exist, ask the user for their PRD -- pasted text or a file path -- and save it as `PRD.md` before proceeding.
@@ -75,5 +75,5 @@ End your reply with the questions I have to answer, then the next step: `/extrac
 - Recount every summary table from the actual content, in every file you edited.
 - Check that every ID you cite -- requirement, feature, rule, RFC -- is about what the surrounding text says it is about. A valid but wrong ID is the dangerous case: nothing looks malformed, and no script can tell.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it.
-- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. For something that was reworded later it prints what to reread and what to accept: fix what no longer holds first, because accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for.
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. For something that was reworded later it prints what to reread and what to accept: fix what no longer holds first, because accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for. `TESTS-` items are accepted only by `/test-strategy`, and `CODE-` items only by `/implement-rfc` for its own RFC: they are the list of rework still to do, and accepting one from another command erases it.
 - Report these checks in your reply, not in the file you wrote.

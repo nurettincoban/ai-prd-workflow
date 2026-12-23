@@ -5,7 +5,7 @@ argument-hint: "<rfc-id>"
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:3f91afba69d70fb9ef4b27ef1b03d4ebd10bd8bb0a8cf9534d55a1f57d2a672b"
+  checksum: "sha256:741209fe5e51361a0ab107fc405169b3e27f94d2cb391c189fd2c36242ca13da"
 ---
 
 Target RFC ID: "$ARGUMENTS" -- if that still reads as a literal placeholder, use the RFC ID from my message instead. Substitute it for [ID] everywhere below. If no ID was given, ask which RFC to work on before doing anything else.
@@ -54,14 +54,14 @@ When the only thing in the way is an answer from the user -- usually an open Hig
 Every command runs in its own session and sees only the files, so an answer the user gives in chat has to be written back in the same turn, or the next command asks again and the next review blocks on it:
 
 - **An assumption the user confirms** loses its **(assumption)** mark and moves from Open Questions to Decisions, in the file that holds it. If the answer is different, correct every file that used the guess; when code is already built on it, that is a requirement change for `/manage-changes`.
-- **An open conflict the user settles** changes in RFCS.md from `**C1** (High, open):` to `**C1** (High, resolved: user accepted, PRD D-9):`. Only the user can resolve a High one.
+- **An open conflict the user settles** changes in RFCS.md from `**C1** (High, open):` to `**C1** (High, resolved: user accepted, PRD D-9):`. Only the user can resolve a High one. If it was the only thing that kept an RFC at Changes requested and the code already does what the user chose, set that RFC back to Implemented, so that `/review-rfc` can close it.
 - **A follow-up** is one line under `## Follow-ups` in RFCS.md, `- RFC-003: what is wrong and where`, or `- **(blocking)** RFC-003: ...` when the RFC cannot count as finished until it is fixed. It ends as `[CLOSED <date>]` when the code fixes it, or `[WONTFIX: reason]` when the user decides against it.
 
 ## Two-Phase Approach
 
 ### Phase 1: Planning (No Code)
 1. If the RFC is Not started or In progress, check its declared predecessors. Each must have Status Implemented or Reviewed in RFCS.md; Changes requested and Spec changed do not count, because the interface may still change. If any falls short, stop and tell me which one -- code built on a missing predecessor is written against an interface nobody has built. Continue only if I explicitly tell you to. If the RFC was already built, a predecessor back in rework does not hold it up, unless what is open there touches what you are about to change
-2. If the Status is Changes requested or Spec changed, this is a rework round. Plan only what reopened the RFC, not the whole RFC again: the blocking issues of the last review round, the follow-ups marked **(blocking)** against it, or the criteria named in the change request (`changes/`) and in Implementation Notes. If you think a blocking issue is wrong, do not skip it: write `Disputed: round N, issue K -- reason` under Implementation Notes and ask me; the next review judges it. If a test or criterion of ANOTHER RFC fails because of this rework, do not edit it to pass: either this rework broke something that should still hold, and you fix that, or that criterion states behavior the change was meant to replace, and it goes back to `/manage-changes`
+2. If the Status is Changes requested or Spec changed, this is a rework round. If `trace-check.py` is available, run it first: it lists the criteria that changed since this code was accepted, with the old and the new wording. A FAIL about this RFC's rows in TEST-STRATEGY.md means that `/test-strategy` has not caught up: say so, and test the criterion as it is worded now. Plan only what reopened the RFC, not the whole RFC again: the blocking issues of the last review round, the follow-ups marked **(blocking)** against it, or the criteria named in the change request (`changes/`) and in Implementation Notes. If you think a blocking issue is wrong, do not skip it: write `Disputed: round N, issue K -- reason` under Implementation Notes and ask me; the next review judges it. If a test or criterion of ANOTHER RFC fails because of this rework, do not edit it to pass: either this rework broke something that should still hold, and you fix that, or that criterion states behavior the change was meant to replace, and it goes back to `/manage-changes`. If a change request has already reworded that criterion and its RFC is Spec changed, the old test is that RFC's rework: leave it failing, list it in the verification as "fails until `/implement-rfc RFC-00N`", and set Implemented if nothing else fails
    If the Status is In progress, an earlier session stopped halfway: continue from its Implementation Notes and the working tree. If it is Implemented or Reviewed, plan only the open follow-ups I name
 3. Present an implementation plan, as long as the RFC needs and no longer:
    - The files, the sequence, the trade-offs, and what existing behavior it touches

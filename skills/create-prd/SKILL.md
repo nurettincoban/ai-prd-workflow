@@ -4,7 +4,7 @@ description: "Interview the user about a product idea and write PRD.md. Use at t
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:db70f88f59e01be9c5a53e7b695a49e0528c8309d4b90dfa9b205dcbf55f216d"
+  checksum: "sha256:62291dcc6ed9c801565cadc39958af10d74623e478f224d607cd1893a9aa291d"
 ---
 
 I have an informal or vague product idea. Interview me in batches of questions, then write PRD.md.
@@ -57,7 +57,7 @@ Always ask, early: **does something like this already exist -- a prototype, a wo
 
 ## Final PRD Delivery
 
-Then:
+When no question left would change what gets built, or I say it is enough:
 
 1. Save the PRD as `PRD.md` in the current directory
 2. Reread it once as somebody who was not in this conversation: every goal has a requirement that carries it, every ID it cites is defined in it, and nothing I did not say is written as if I had. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project and fix every FAIL
