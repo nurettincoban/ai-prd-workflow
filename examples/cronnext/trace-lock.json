@@ -1,0 +1,184 @@
+{
+ "version": 1,
+ "reader": 1,
+ "links": {
+  "ARCH-1": {
+   "NFR-1": "c22ac8c9e802"
+  },
+  "ARCH-2": {
+   "NFR-2": "e1b3e57f98d7"
+  },
+  "CODE-001": {
+   "RFC-001#1": "af30ef5b0d6f",
+   "RFC-001#2": "defaade5d737",
+   "RFC-001#3": "1586ef7182a1",
+   "RFC-001#4": "d21ca7919b9e",
+   "RFC-001#5": "7dff239fcbbd",
+   "RFC-001#6": "7b8be6140b3a",
+   "RFC-001#7": "16087c0933fd",
+   "RFC-001#8": "8aaf2245b73d",
+   "RFC-001#9": "c5fb0c62078a",
+   "RFC-001#10": "1221502460bf",
+   "RFC-001#11": "ab761ecb3e53",
+   "RFC-001#12": "2c0457c24805",
+   "RFC-001#13": "f5c5e2a286cf",
+   "RFC-001#14": "ffee83be58d6",
+   "RFC-001#15": "2dc8311fb88d",
+   "RFC-001#16": "2f744f0dd559"
+  },
+  "CODE-002": {
+   "RFC-002#1": "3fe8ea81c151",
+   "RFC-002#2": "f5ddac07033b",
+   "RFC-002#3": "b720dd10c404",
+   "RFC-002#4": "62f20da84171",
+   "RFC-002#5": "062d5b89f61f",
+   "RFC-002#6": "3579c17fa78b",
+   "RFC-002#7": "c91ec3f03769",
+   "RFC-002#8": "ffdf2f8abbfc",
+   "RFC-002#9": "6b5f1530e2c0",
+   "RFC-002#10": "4416d13bcb94",
+   "RFC-002#11": "52e80d3f612a",
+   "RFC-002#12": "66971490c49a",
+   "RFC-002#13": "779c65aa4537",
+   "RFC-002#14": "5b528e7d9870"
+  },
+  "F1": {
+   "FR-3": "9bc65b142c76",
+   "FR-4": "105bc10a7d50"
+  },
+  "F2": {
+   "FR-5": "6564d319abd3"
+  },
+  "F3": {
+   "FR-8": "a51d9e3d7a2b"
+  },
+  "F4": {
+   "FR-1": "37da95aaec0e"
+  },
+  "F5": {
+   "FR-2": "56029347b889"
+  },
+  "F6": {
+   "D-5": "d03cdb9a85ac",
+   "FR-6": "95d7b6fe5e4f"
+  },
+  "F7": {
+   "D-4": "55219e053eaf",
+   "FR-7": "5d01a69333df"
+  },
+  "RFC-001": {
+   "ARCH-1": "ddad4fc0198f",
+   "F1": "79b9277dcc85",
+   "F2": "a606165ad1cc",
+   "F3": "f109fa56346d",
+   "F4": "9b7d943ad3e7",
+   "F5": "fa6195101401",
+   "SRC-1": "44453094fbd3",
+   "SRC-2": "eb6e22d427ae"
+  },
+  "RFC-002": {
+   "F6": "cf6c73918605",
+   "F7": "2e2bcf8ef0b1",
+   "RFC-001": "b194bf3df291",
+   "SRC-1": "44453094fbd3",
+   "TEST-2": "41ab57bbb01b"
+  },
+  "STACK-1": {
+   "NFR-3": "98152c86bfe4"
+  },
+  "TEST-1": {
+   "NFR-4": "3f00f135f142"
+  },
+  "TESTS-001": {
+   "RFC-001#1": "af30ef5b0d6f",
+   "RFC-001#2": "defaade5d737",
+   "RFC-001#3": "1586ef7182a1",
+   "RFC-001#4": "d21ca7919b9e",
+   "RFC-001#5": "7dff239fcbbd",
+   "RFC-001#6": "7b8be6140b3a",
+   "RFC-001#7": "16087c0933fd",
+   "RFC-001#8": "8aaf2245b73d",
+   "RFC-001#9": "c5fb0c62078a",
+   "RFC-001#10": "1221502460bf",
+   "RFC-001#11": "ab761ecb3e53",
+   "RFC-001#12": "2c0457c24805",
+   "RFC-001#13": "f5c5e2a286cf",
+   "RFC-001#14": "ffee83be58d6",
+   "RFC-001#15": "2dc8311fb88d",
+   "RFC-001#16": "2f744f0dd559"
+  },
+  "TESTS-002": {
+   "RFC-002#1": "3fe8ea81c151",
+   "RFC-002#2": "f5ddac07033b",
+   "RFC-002#3": "b720dd10c404",
+   "RFC-002#4": "62f20da84171",
+   "RFC-002#5": "062d5b89f61f",
+   "RFC-002#6": "3579c17fa78b",
+   "RFC-002#7": "c91ec3f03769",
+   "RFC-002#8": "ffdf2f8abbfc",
+   "RFC-002#9": "6b5f1530e2c0",
+   "RFC-002#10": "4416d13bcb94",
+   "RFC-002#11": "52e80d3f612a",
+   "RFC-002#12": "66971490c49a",
+   "RFC-002#13": "779c65aa4537",
+   "RFC-002#14": "5b528e7d9870"
+  }
+ },
+ "wording": {
+  "062d5b89f61f": "Several matching wall times of a fixed-time job in one gap, or one in the gap and one at its end, give a single run: 0,30 2,3 * * * in America/New_York on 8 March 2026 runs at 07:00Z and 07:30Z only.",
+  "105bc10a7d50": "FR-4: Fields accept lists, ranges and steps.",
+  "1221502460bf": "An expression with fewer or more than five fields, an empty one, a macro such as @daily, or a value that is not a string throws an Error with field equal to expression.",
+  "1586ef7182a1": "Steps select every s-th value counting from the start: */s over the whole field, a-b/s within the range, a/s from a to the field's maximum. A step larger than the span selects the start only.",
+  "16087c0933fd": "When day of month or day of week begins with *, a day must match both (0 0 */2 * MON fires only on Mondays with an odd date).",
+  "2c0457c24805": "An expression that fires rarely returns its date: 0 0 29 2 * after 2097-01-01T00:00:00Z gives 2104-02-29T00:00:00Z.",
+  "2dc8311fb88d": "An n that is not a whole number of zero or more throws a RangeError whose message names n.",
+  "2e2bcf8ef0b1": "F7 | Daylight saving safety | Must | FR-7 | A daily job runs exactly once for each matching day, also when its time is removed (D-4) or repeated (Q-2). A removed time runs at the first instant after the gap, even when that is the next calendar day. Other jobs follow Q-3. Shown on named transition dates in America/New_York, Europe/Berlin and, for a gap at midnight, America/Nuuk; Istanbul only with 2015 or earlier dates. (changed by CR-001)",
+  "2f744f0dd559": "Neither function changes the from passed in.",
+  "3579c17fa78b": "A fixed-time job whose wall time is repeated runs at the first occurrence only: 30 1 * * * in America/New_York after 2026-10-31T12:00:00Z gives 2026-11-01T05:30:00Z, then 2026-11-02T06:30:00Z.",
+  "37da95aaec0e": "FR-1: nextRun(expression, from) returns a Date for the next time the expression fires, for example nextRun(\"*/15 9-17 * * 1-5\", from).",
+  "3f00f135f142": "NFR-4: Tests use Node's own test runner.",
+  "3fe8ea81c151": "With timeZone, fields are matched against local time in that zone: 0 9 * * * in Europe/Istanbul after 2026-06-01T00:00:00Z is 2026-06-01T06:00:00Z.",
+  "41ab57bbb01b": "TEST-2: Tests give every instant as an ISO 8601 string with an offset or Z, and never depend on the current time or the machine's time zone.",
+  "4416d13bcb94": "A job that follows elapsed time gets no extra run for a removed hour: 30 * * * * in America/New_York after 2026-03-08T06:00:00Z gives 06:30Z, then 07:30Z.",
+  "44453094fbd3": "SRC-1: Source never reads the machine's time zone: no local Date getters or setters (getHours, setDate and the like), no new Date(year, month, ...), and every Intl.DateTimeFormat gets an explicit timeZone.",
+  "52e80d3f612a": "An hour field such as */24, which selects one hour, is treated as fixed-time: 30 */24 * * * in America/Havana runs once on 1 November 2026, when 00:30 happens twice.",
+  "55219e053eaf": "D-4 (was Q-1; CR-001, settles C2 in RFCS.md): A fixed-time job whose time spring-forward removes runs once, at the first instant that exists after the gap, also when that instant is on the next calendar day. Several matching times in one gap give one run. Decided by the person running the example: keep what the code does. Replaces the promise in G-2 and FR-7 of one run on every calendar day.",
+  "56029347b889": "FR-2: The library returns a list of the next n fire times of an expression.",
+  "5b528e7d9870": "nextRun and nextRuns, also with n 0, throw a RangeError whose message names timeZone (assumption) when the options argument is given and is not an object: a string such as 'America/New_York', a number, a boolean, and also null, an array or a function (assumption). (added by CR-001)",
+  "5d01a69333df": "FR-7: A daily job (one that fires at one set time on each matching day) fires exactly once for each of those days, including days on which a daylight saving change removes or repeats that time. A removed time runs at the first instant after the gap. If the gap takes the end of a day, that instant is already on the next calendar day, so the run due happens then. (changed by CR-001)",
+  "62f20da84171": "A fixed-time job whose wall time is removed runs once at the first instant after the gap: 30 2 * * * in America/New_York after 2026-03-07T12:00:00Z gives 2026-03-08T07:00:00Z, then 2026-03-09T06:30:00Z. In Europe/Berlin, after 2026-03-28T12:00:00Z, it gives 2026-03-29T01:00:00Z. This holds when the instant after the gap is already on the next local date: 30 23 * * * in America/Nuuk after 2026-03-28T12:00:00Z gives 2026-03-29T01:00:00Z (00:00 on 29 March, the run due on 28 March), then 2026-03-30T00:30:00Z. (changed by CR-001)",
+  "6564d319abd3": "FR-5: Fields accept names, such as MON for a weekday and JAN for a month.",
+  "66971490c49a": "A gap that is not one hour is handled: 15 2 * * * in Australia/Lord_Howe runs on 4 October 2026 at 2026-10-03T15:30:00Z.",
+  "6b5f1530e2c0": "A job that follows elapsed time runs in both passes of a repeated hour: */30 * * * * in America/New_York after 2026-11-01T05:00:00Z gives 05:30Z, 06:00Z, 06:30Z, 07:00Z.",
+  "779c65aa4537": "Past dates use the rules of their time: 30 3 * * * in Europe/Istanbul after 2015-03-28T12:00:00Z gives 2015-03-29T01:00:00Z.",
+  "79b9277dcc85": "F1 | Five-field parsing | Must | FR-3, FR-4 | Exactly five fields are accepted, each with lists, ranges and steps in the forms of Q-9 and Q-10.",
+  "7b8be6140b3a": "When neither day of month nor day of week begins with *, a day matching either one fires.",
+  "7dff239fcbbd": "Both 0 and 7 in day of week mean Sunday, also inside ranges (5-7 is Friday to Sunday).",
+  "8aaf2245b73d": "Fields may be separated by several spaces or tabs, with blanks before and after ignored.",
+  "95d7b6fe5e4f": "FR-6: The caller can have an expression evaluated in a named time zone, such as Europe/Istanbul or America/New_York.",
+  "98152c86bfe4": "NFR-3: The package runs on Node 22.",
+  "9b7d943ad3e7": "F4 | Next run | Must | FR-1 | nextRun returns the first matching Date after from (Q-5), combining day of month and day of week as in Q-6. It returns for rare dates such as 29 February.",
+  "9bc65b142c76": "FR-3: An expression has exactly five fields (minute, hour, day of month, month, day of week). There is no seconds field.",
+  "a51d9e3d7a2b": "FR-8: A bad expression throws an error that says which field is wrong.",
+  "a606165ad1cc": "F2 | Month and weekday names | Must | FR-5 | Names such as JAN and MON mean the same as their numbers, per Q-8.",
+  "ab761ecb3e53": "An expression that can never fire (0 0 30 2 *, 0 0 31 4,6 *, 0 0 30 2 */2) throws an Error with field equal to dayOfMonth, whereas 0 0 31 4 MON is accepted.",
+  "af30ef5b0d6f": "nextRun returns, as a Date on a whole minute, the first UTC time strictly after from that matches all fields, also when from is itself a match or has seconds or milliseconds. nextRun(\"*/15 9-17 * * 1-5\", new Date(\"2026-03-06T17:45:00Z\")) is 2026-03-09T09:00:00Z.",
+  "b720dd10c404": "A timeZone that Intl does not accept, or that is not a string, throws a RangeError whose message names timeZone.",
+  "c22ac8c9e802": "NFR-1: The package is ESM.",
+  "c5fb0c62078a": "A value out of range, unknown name, name in a numeric field, reversed range (FRI-MON, MON-SUN), empty list item, step that is not a positive whole number, or other character (?, L, W, #) throws an Error whose field is that field and whose message names it. With several bad fields, the leftmost is reported.",
+  "c91ec3f03769": "A from between the two occurrences of a repeated time does not bring back a fixed-time job: 30 1 * * * in America/New_York after 2026-11-01T06:10:00Z gives 2026-11-02T06:30:00Z.",
+  "cf6c73918605": "F6 | Evaluation in a named zone | Must | FR-6 | Fields are matched against local time in the named zone, UTC without one (Q-4). Built on Intl, which has no local-to-instant conversion. An unknown zone throws, and so do options that are given and are not an object (D-5). (changed by CR-001)",
+  "d03cdb9a85ac": "D-5 (CR-001): nextRun and nextRuns throw the documented error when the options argument is given and is not an object. Decided by the person running the example: a zone passed as a plain string silently gave UTC times. Replaces no earlier decision.",
+  "d21ca7919b9e": "Month and weekday names in any letter case stand for their numbers, alone, in lists, in ranges and with steps (jan, MON-FRI, Mon,WED, JAN-DEC/3).",
+  "ddad4fc0198f": "ARCH-1: package.json has \"type\": \"module\"; files use import and export, never require or module.exports (NFR-1).",
+  "defaade5d737": "A field may be *, a value, a range a-b, or a comma list of values and ranges, and matches exactly the values written.",
+  "e1b3e57f98d7": "NFR-2: The package has no dependencies.",
+  "eb6e22d427ae": "SRC-2: Every error the library throws on purpose is an Error or a subclass, never a string or plain object.",
+  "f109fa56346d": "F3 | Errors that name the field | Must | FR-8 | A bad expression throws, and the error identifies the field as in Q-20. Expressions that can never fire are rejected (Q-12).",
+  "f5c5e2a286cf": "nextRuns returns the next n fire times after from in ascending order, each the nextRun of the one before, and [] when n is 0.",
+  "f5ddac07033b": "Without options, or with timeZone undefined, fields are matched in UTC whatever the machine's zone is.",
+  "fa6195101401": "F5 | Next n runs | Must | FR-2 | nextRuns returns n matching Dates in ascending order with none repeated, and an empty list for n = 0.",
+  "ffdf2f8abbfc": "A daily job runs exactly once per local calendar date over a whole year in America/New_York and in Europe/Berlin, including at times inside both transitions.",
+  "ffee83be58d6": "A from that is not a valid Date throws a TypeError whose message names from."
+ }
+}

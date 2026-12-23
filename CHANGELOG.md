@@ -21,6 +21,7 @@ A lockfile for your spec. The first eval run showed that the review prompts find
 - `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm
 
 ### Added: everything else
+- `examples/cronnext/`: a small run with these prompts, from idea to reviewed code, in which a requirement changed after the code was built
 - `evals/README.md`: a comparison of 18 subagent runs. Agents with the script found no more changed requirements than agents without it, and on one fixture slightly fewer
 - An eval case, `workflow-status-finds-reworded-specs`, that measures drift with and without the workflow. Not run yet
 - `/create-prd` works without a person: it reads the idea from a file, records what it would have asked as assumptions, and runs the check on its own output

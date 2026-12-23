@@ -10,7 +10,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/nurettincoban/ai-prd-workflow?style=flat&color=orange)](https://github.com/nurettincoban/ai-prd-workflow/stargazers)
 
-**[Use it on your own spec](#use-the-check-on-documents-you-wrote-yourself)** · **[Add it to CI](#in-ci)** · **[Install the prompts](#install-the-prompts)** · **[A full run](examples/todo-cli/)** · **[Compared with Spec Kit and others](#compared-with)** · **[Evidence and limits](#evidence-and-limits)**
+**[Use it on your own spec](#use-the-check-on-documents-you-wrote-yourself)** · **[Add it to CI](#in-ci)** · **[Install the prompts](#install-the-prompts)** · **[A full run](examples/cronnext/)** · **[Compared with Spec Kit and others](#compared-with)** · **[Evidence and limits](#evidence-and-limits)**
 
 English · [简体中文](README.zh-CN.md) · [Türkçe](README.tr.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md)
 
@@ -129,10 +129,11 @@ Spec Kit and Kiro are far more widely used, and Kiro is built into an editor. If
 
 ## Evidence and limits
 
-- **The check reads both example projects correctly.** In them, 521 lines have something else written against them. [`measure-drift.py`](scripts/measure-drift.py) rewords each in turn, and all 521 are flagged. Reformatting them flags none. CI repeats this on every push. It shows that the parser works on these documents, not how often real projects drift.
+- **The check reads the two larger example projects correctly.** In them, 521 lines have something else written against them. [`measure-drift.py`](scripts/measure-drift.py) rewords each in turn, and all 521 are flagged. Reformatting them flags none. CI repeats this on every push. It shows that the parser works on these documents, not how often real projects drift.
 - **It does not make an agent better at finding drift.** In [18 runs](evals/README.md#does-the-drift-check-help-an-agent), agents that were told to look found the changed requirements with or without it. On one of the two projects, two of three runs with it did worse, 7 of 8 against 8 of 8, because they trusted its silence.
 - **The review prompts do not beat a plain agent.** [Our eval run](evals/README.md#results) found no difference on reviewing a PRD or on keeping IDs, and a small one, 0.81 against 0.71 over three runs each, on finding contradictions across documents. That run used version 3.2.0; the case that covers the drift check [has not been run yet](evals/#running-it).
 - **[todo-cli](examples/todo-cli/)** is a ten-line idea taken to reviewed code and 91 tests by Claude Sonnet 5.5, with nobody answering its questions. 56 rules for a 504-line program is too much process, and it predates scaling to the project's size.
+- **[cronnext](examples/cronnext/)** is a smaller run with the current prompts, 275 lines of code and 37 tests, in which a requirement really did change after the code was built. It shows what the check said and what happened next.
 - **[url-shortener](examples/url-shortener/)** is a spec that looked finished, the problems in it, and the plan the commands made from it: 12 RFCs, no code.
 - **[A field report](docs/field-report.md)** from a private library, which you cannot check.
 

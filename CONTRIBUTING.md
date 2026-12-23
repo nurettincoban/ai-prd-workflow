@@ -95,7 +95,7 @@ Every one of those has shipped as a real bug: a review record no command produce
 
 `trace-check.py` does not count these as a change of wording: emphasis, backticks, line breaks, list markers, checkboxes, heading levels, HTML comments, and table columns named status, state, owner, assignee, estimate, effort, points, complexity, sprint, milestone, release, due, date, progress, issue, ticket, jira, link, pr, file, files, rfc, rfcs, tested, verified or covered by (`PROGRESS_COLUMNS`). Every name in that list is a place where an edit passes unseen, so add one only when it can never hold what a requirement asks for.
 
-`python3 scripts/measure-drift.py` rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm. Run it after touching the parsing in `trace-check.py`.
+`python3 scripts/measure-drift.py` rewords every relied-on line of url-shortener and todo-cli, one at a time, and fails on any miss or false alarm. Run it after touching the parsing in `trace-check.py`. If a change there makes documents nobody edited look reworded, as the test on `examples/cronnext` shows, raise `READER`: users with an older lock are then told that the script changed.
 
 ## README Translations
 

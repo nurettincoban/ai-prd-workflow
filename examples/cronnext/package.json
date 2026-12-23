@@ -1,0 +1,17 @@
+{
+  "name": "cronnext",
+  "version": "0.1.0",
+  "private": true,
+  "description": "When does a five-field cron expression fire next?",
+  "type": "module",
+  "exports": "./src/index.js",
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

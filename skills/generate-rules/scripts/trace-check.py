@@ -345,7 +345,7 @@ def field(text, *names):
             if not m:
                 continue
             value = [m.group(1)]
-            for more in lines[i + 1:]:
+            for more in lines[i + 1:] if not re.match(r"\W*(?:none|n/a)\b", value[0], re.I) else []:
                 is_list = not value[0].strip() and re.match(r"^\s*[-*+]\s", more)
                 if not more.strip() and len(value) == 1 and not value[0].strip():
                     continue  # a blank line between the label and its list
@@ -354,8 +354,8 @@ def field(text, *names):
                     break
                 value.append(more)
             # "FR-1, 2 and 3" on such a line means three requirements.
-            return re.sub(rf"\b((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:\s*(?:,|/|&|and\b|,\s*and\b)\s*\d+\b(?![.-]\w))+)",
-                          lambda m: f"{m.group(1)}{m.group(2)} " + " ".join(m.group(1) + n for n in re.findall(r"\d+", m.group(3))), " ".join(value).strip())
+            return re.sub(rf"\b((?:[A-Z][A-Z0-9]*-)+)(\d+(?:\.\d+)*)((?:\s*(?:,|/|&|and\b|,\s*and\b)\s*\d+(?:\.\d+)*\b(?!-\w))+)",
+                          lambda m: f"{m.group(1)}{m.group(2)} " + " ".join(m.group(1) + (n.zfill(len(m.group(2))) if m.group(2)[0] == "0" else n) for n in re.findall(r"[\d.]*\d", m.group(3))), " ".join(value).strip())
     return None
 
 
@@ -510,6 +510,7 @@ def check_index(root, rfcs):
 
 # ------------------------------------- what was written against what (trace-lock.json)
 LOCK_NAME = "trace-lock.json"
+READER = 1  # raise it when a release reads the same documents into other wordings, so that old locks are told apart
 RESERVED = {"FR", "NFR", "REQ", "US", "RFC", "CODE", "TESTS"}  # prefixes a rule cannot use
 NODE = rf"[FGD]\d+|{RULE}"
 CRITERION = r"\d+(?:\.\d+)*[a-z]?"
@@ -517,8 +518,8 @@ ALL = "all"  # stands for the criteria of an RFC that does not number them
 REST = "rest"  # stands for what else its criteria section says, between or below the numbered ones
 PRD_ID = REQUIREMENT + r"|[GD]-?\d+"  # goals and decisions are optional, so only links use them
 BUILT = ("implemented", "reviewed", "done", "shipped", "released", "complete", "merged")
-DROPPED = ("deferred", "removed", "rejected", "superseded", "withdrawn", "cancelled", "canceled")
-UNBUILT = ("not started", "draft", "proposed", "planned", "todo", "to do", "to-do", "backlog", "open", "ready") + DROPPED
+DROPPED = ("deferred", "dropped", "removed", "rejected", "superseded", "withdrawn", "cancelled", "canceled")
+UNBUILT = ("not started", "draft", "proposed", "planned", "todo", "to do", "to-do", "backlog") + DROPPED
 UNFINISHED = ("in progress", "changes requested", "spec changed")
 SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "coverage", "venv", "__pycache__"}
 
@@ -655,6 +656,9 @@ def criteria_section(text):
     return found
 
 
+CRITERIA_COLUMN = r"#|no\.?|nr\.?|number|id|acs?|criteri(?:on|a)(?: (?:#|no\.?|id|number))?"  # above the numbers of a table of criteria
+
+
 def rfc_criteria(text, repeated=None):
     """{criterion number: wording} from the '## Acceptance criteria' section.
 
@@ -672,14 +676,21 @@ def rfc_criteria(text, repeated=None):
             wording = criteria[number] + "\n" + wording
         criteria[number] = wording
 
-    columns = []
+    columns, of_criteria = [], False
     for i, line in enumerate(section):
-        if line.strip().startswith("|"):
-            columns = columns or [c.lower() for c in split_row(line)]
-            number = split_row(line)[0]
-            line = f"| {number} | {lasting_cells([''] + columns[1:], [''] + split_row(line)[1:])} |" if not is_separator(line) else line
-        else:
+        if not line.startswith("|"):
             columns = []
+        elif is_separator(line):
+            continue
+        elif not columns:
+            columns = [re.sub(r"[*_`]", "", c).strip().lower() for c in split_row(line)]
+            # A table with numbers in front is one of criteria when it says so, or when nothing before it was a criterion.
+            of_criteria = bool(re.fullmatch(CRITERIA_COLUMN, columns[0])) or base is None
+            if is_separator((section + [""])[i + 1]) and re.fullmatch(CRITERIA_COLUMN, columns[0]):
+                continue
+        elif re.fullmatch(CRITERIA_COLUMN, columns[0]):
+            # Only a table of criteria has columns that track work. In any other one, "Status | 404" is the requirement.
+            line = f"| {split_row(line)[0]} | {lasting_cells([''] + columns[1:], [''] + split_row(line)[1:])} |"
         if line.startswith(FENCED):
             if current:
                 criteria[current] += "\n" + line
@@ -690,7 +701,7 @@ def rfc_criteria(text, repeated=None):
             gap = True
             continue
         indent = len(line) - len(line.lstrip())
-        row = re.match(rf"^\s*\|\s*[*_]*(?:AC|Criterion)?[-\s#]*({CRITERION})[*_.]*\s*\|(.*)", line, re.I)
+        row = of_criteria and columns and re.match(rf"^\s*\|\s*[*_]*(?:AC|Criterion)?[-\s#]*({CRITERION})[*_.]*\s*\|(.*)", line, re.I)
         item = row or re.match(rf"^\s*(?:[-*+]\s+)?(?:\[[ xX]\]\s+)?(?:[*_]*(?:AC|Criterion)[-\s#]*({CRITERION})\b[*_.):\s]*|"
                                rf"[*_]*({CRITERION})(?:[*_]*[.):][*_]*|\*\*|__)\s+)(.*)", line, re.I)
         if item and (base is None or indent == base):
@@ -704,7 +715,7 @@ def rfc_criteria(text, repeated=None):
             criteria[current] += "\n" + line
         elif line.startswith("#"):
             rest.append(line)
-        elif not is_separator(line) and not (line.strip().startswith("|") and is_separator((section + [""])[i + 1])):
+        elif not is_separator(line):
             rest.append(line)
         gap = False
     if not criteria:
@@ -770,7 +781,7 @@ def check_followed(root, links, requirements):
         if not says_none and not any(not up.startswith("RFC-") for up in links.get(f"RFC-{num}", {})):
             say(f"{path.name}: cites no requirement, feature or rule that is defined, so a change to one cannot reach it"
                 " -- add a line such as '**Requirements**: FR-1, FR-2', or '**Requirements**: none'")
-        head = " ".join(re.split(r"^##\s", mask_fences(text), flags=re.M)[0].split("\n"))
+        head = "\n".join(line for line in re.split(r"^##\s", mask_fences(text), flags=re.M)[0].splitlines() if not re.search(r"\b(?:not|no|without|out of scope|non-goals?|except)\b", line, re.I))
         loose = {i for i in cited_ids(REQUIREMENT, head) if i in requirements and i not in links.get(f"RFC-{num}", {})}
         if loose:
             warn(f"{path.name}: names {', '.join(sorted(loose, key=natural))} above its first section, but not on a line this check reads, so a change to it goes unnoticed"
@@ -944,6 +955,7 @@ def test_tags(root):
     return tags
 
 
+LOCK_READER = []  # the READER of the script that wrote trace-lock.json, once it is loaded
 OLD_WORDING = {}  # fingerprint -> wording, as trace-lock.json recorded it
 
 
@@ -1001,6 +1013,7 @@ def load_lock(root, current=None):
              " deleting it forgets what was reread")
         return None
     OLD_WORDING.update(wording)
+    LOCK_READER[:] = [int(n) for n in re.findall(r'^ "reader": (\d+)', text, re.M)[:1]]
     return links
 
 
@@ -1107,13 +1120,15 @@ def edit_of(old, new):
     return old, new
 
 
-def save_lock(root, links):
+def save_lock(root, links, current=None):
     ordered = {c: dict(sorted(links[c].items(), key=lambda kv: natural(kv[0]))) for c in sorted(links, key=natural)}
     known = {**OLD_WORDING, **WORDING}
     # The wording itself is kept, not only its hash, so a report can show what changed
     # without git: after a squash, in a shallow clone, or in an uncommitted edit.
     wording = {m: known[m] for m in sorted({m for ups in ordered.values() for m in ups.values()}) if m in known}
-    body = json.dumps({"version": 1, "links": ordered, "wording": wording}, indent=1, ensure_ascii=False) + "\n"
+    # Until everything another version of this script recorded is settled, the lock stays marked as its work.
+    reader = READER if not LOCK_READER or links == current or LOCK_READER[0] == READER else LOCK_READER[0]
+    body = json.dumps({"version": 1, "reader": reader, "links": ordered, "wording": wording}, indent=1, ensure_ascii=False) + "\n"
     (root / LOCK_NAME).write_text(body, encoding="utf-8")
 
 
@@ -1159,6 +1174,9 @@ def check_links(root, links, criteria, finished, strict=False):
         if not had_lock and any(c.startswith("RFC-") for c in links):
             warn(f"no {LOCK_NAME}, so a requirement reworded after its RFC was written goes unnoticed -- run --accept to record the project as it stands")
         return
+    if (LOCK_READER or [0])[0] != READER and any(links.get(c, {}).get(u, m) != m for c, ups in lock.items() for u, m in ups.items()):
+        warn(f"{LOCK_NAME} was recorded by another version of this script, which read some documents differently: where 'was' and 'now' below differ in something nobody"
+             " edited, accept it; where somebody did, reread as usual")
     # An RFC whose criteria cannot be found any more: say that once, not as ten lost citations.
     unreadable = set()
     for consumer, ups in lock.items():
@@ -1328,7 +1346,7 @@ def accept(root, links, args):
     if swaps and not recorded:
         print(f"trace-check: no change is only {', '.join(' => '.join(w) for w in swaps)}, so nothing was accepted", file=sys.stderr)
         return 2
-    save_lock(root, kept)
+    save_lock(root, kept, links)
     if swaps:
         print(f"trace-check: accepted {', '.join(' => '.join(w) for w in swaps)} in {recorded} link(s)")
         if not args:

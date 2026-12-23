@@ -943,12 +943,64 @@ class SpecDriftTest(unittest.TestCase):
 
     def test_citations_wrapped_in_the_middle_or_shortened(self):
         for line in ("**Requirements**:\n- FR-1: export, which is\n  the main thing\n- FR-2: printing", "Implements FR-1 and\nFR-2 from the PRD.",
-                     "**Requirements**: FR-1 for the export and\nalso FR-2", "**Requirements**: FR-1, 2 and 3", "**Requirements**: FR-1/2", "This RFC implements FR-1 and FR-2."):
+                     "**Requirements**: FR-1 for the export and\nalso FR-2", "**Requirements**: FR-1, 2 and 3", "**Requirements**: FR-1/2", "**Requirements**: FR-1 & 2", "This RFC implements FR-1 and FR-2."):
             with self.subTest(line):
                 root = project({**self.HAND, "RFCs/RFC-001-a.md": self.HAND["RFCs/RFC-001-a.md"].replace("**Requirements**: FR-1,\nFR-2", line)})
                 run(root, "--accept")
                 edit(root, "PRD.md", "be printed", "be faxed")
                 self.assertIn("FAIL  FR-2 in PRD.md was reworded", run(root)[1])
+
+    def test_a_table_that_belongs_to_a_criterion(self):
+        """Its Status column is an answer, not progress, and its numbers are no criteria."""
+        for head, row, new in (("Request | Status", "GET /missing | 404", "GET /missing | 410"), ("In | Out", "1.005 | 1.01", "1.005 | 1.00"), ("Locale | Date", "de | 1.2.2026", "de | 2026-02-01")):
+            for indent, key in (("   ", "2"), ("", "rest")):
+                with self.subTest(head=head, key=key):
+                    rfc = f"# R\n**Requirements**: FR-1\n\n## Acceptance criteria\n\n1. One row\n2. Follows the table:\n\n{indent}| {head} |\n{indent}|---|---|\n{indent}| {row} |\n"
+                    root = project({**self.HAND, "RFCs/RFC-001-a.md": rfc, "tests/a.py": "# RFC-001#1 RFC-001#2\n"})
+                    run(root, "--accept")
+                    self.assertIn("0 failure(s), 0 warning(s)", run(root)[1])
+                    edit(root, "RFCs/RFC-001-a.md", row, new)
+                    out = run(root)[1]
+                    self.assertIn(f"--accept CODE-001:{key}", out)
+                    self.assertIn("1 failure(s)", out)
+
+    def test_a_status_that_only_starts_like_an_unbuilt_one(self):
+        for status in ("Ready for review", "Open for review"):
+            root = project({**self.HAND, "RFCS.md": self.HAND["RFCS.md"].replace("Implemented", status)})
+            run(root, "--accept")
+            edit(root, "RFCs/RFC-001-a.md", "One row", "Two rows")
+            self.assertEqual(run(root)[0], 1, status)
+
+    def test_a_lock_from_a_script_that_read_differently(self):
+        root = self.hand_written()
+        edit(root, "trace-lock.json", '"reader": 1', '"reader": 0')
+        self.assertNotIn("another version", run(root)[1])  # nothing differs
+        edit(root, "PRD.md", "be printed", "be faxed")
+        self.assertIn("recorded by another version of this script", run(root)[1])
+        run(root, "--accept")
+        self.assertIn("another version", run(root)[1])  # something is still open
+        run(root, "--accept", "RFC-001:FR-2")
+        self.assertIn("0 failure(s), 0 warning(s)", run(root)[1])
+
+    def test_requirements_named_as_out_of_scope(self):
+        rfc = self.HAND["RFCs/RFC-001-a.md"]
+        for line in ("**Out of scope**: FR-2", "**Requirements**: none\nPure refactoring, FR-2 is not touched."):
+            root = project({**self.HAND, "RFCs/RFC-001-a.md": rfc.replace("**Requirements**: FR-1,\nFR-2", ("" if "none" in line else "**Requirements**: FR-1\n") + line)})
+            run(root, "--accept")
+            self.assertIn("0 failure(s), 0 warning(s)", run(root)[1])
+            edit(root, "PRD.md", "be printed", "be faxed")
+            self.assertEqual(run(root)[0], 0)
+
+    def test_a_list_of_files_beside_the_requirements(self):
+        """What /document-existing writes."""
+        root = project({**self.HAND, "PRD.md": self.HAND["PRD.md"] + "\n## Sources\n\n| ID | Files |\n|---|---|\n| FR-1 | src/a.ts |\n"})
+        run(root, "--accept")
+        edit(root, "PRD.md", "src/a.ts", "src/b.ts")
+        self.assertIn("0 failure(s), 0 warning(s)", run(root)[1])
+
+    def test_the_lock_of_the_example_is_still_read_the_same_way(self):
+        """If this fails after a change to the parser, every lock out there fails too: raise READER, and record the example again."""
+        self.assertIn("0 failure(s), 0 warning(s)", run(SCRIPT.parent.parent / "examples/cronnext")[1])
 
     def test_a_label_nobody_reads_is_named(self):
         rfc = self.HAND["RFCs/RFC-001-a.md"].replace("**Requirements**: FR-1,\nFR-2", "**PRD refs**: FR-1, FR-2").replace("One row per item", "One row per item (FR-1)")
