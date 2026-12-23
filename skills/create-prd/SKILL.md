@@ -4,7 +4,7 @@ description: "Interview the user about a product idea and write PRD.md. Use at t
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:94a134b5a23f39c772f7b39c8c5f3739ed771174078e0626f23b6655d708cc91"
+  checksum: "sha256:db70f88f59e01be9c5a53e7b695a49e0528c8309d4b90dfa9b205dcbf55f216d"
 ---
 
 I have an informal or vague product idea. Interview me in batches of questions, then write PRD.md.
@@ -25,15 +25,15 @@ Then apply only the checks that fit. What each type needs probed, and what usual
 | data pipeline | schemas and schema evolution, data-quality checks, idempotent re-runs and backfills, late or duplicate data, lineage, PII handling, cost and scheduling | UI, sessions, responsive design |
 | game | core loop, frame budget and target hardware, input devices, save/load and save versioning, progression and difficulty, platform certification | SEO, CRUD business logic, responsive design |
 
-Also record a **Size**: Small (one person, days to a couple of weeks), Medium (a small team or a few weeks to a few months), or Large (several teams, or months and more), from the timeline and team the user gave. Ask if they gave neither. Every later command scales its output to the Size: a weekend tool needs a handful of rules and one or two RFCs, not the paperwork of a platform, and a user who asked for something small and gets fifty rules stops reading them.
+Also record a **Size**: Small (one person, days to a couple of weeks), Medium (a small team or a few weeks to a few months), or Large (several teams, or months and more), from the timeline and team the user gave. Ask if they gave neither; if nobody can answer, infer it from the scope and list it under Open Questions as an **(assumption)**. For a codebase that exists, it is the size of the planned work. Every later command scales its output to the Size.
 
-Record the result in PRD.md as a `## Product Type` section: the type, the Size, and each skipped check with a one-line reason. Later commands read that section instead of classifying again, so every step applies the same checks. Skipping must be visible and auditable, never silent -- a generated "no SQL injection vectors identified" in a library that has no SQL manufactures false confidence.
+If PRD.md already has a `## Product Type` section with a Size, keep it unless something in the PRD contradicts it. Otherwise record the result in PRD.md as a `## Product Type` section: the type, the Size, and each skipped check with a one-line reason. Skipping must be visible and auditable, never silent -- a generated "no SQL injection vectors identified" in a library that has no SQL manufactures false confidence.
 
 ## PRD Sections to Include
 
-Once you feel you have gathered sufficient details, create a structured PRD that includes (but is not limited to):
+PRD.md has:
 
-- **Overview** - A concise summary of the product, its purpose, and its value proposition
+- **Overview**
 - **Product Type** - The classification, the Size, and the checks that do not apply, as described above
 - **Goals and Objectives** - Clear, measurable goals the product aims to achieve, one per line as `- **G-1**: goal text`. Each goal must be carried by at least one requirement below, or nothing later checks it
 - **Scope** - What's included and explicitly what's excluded from the initial release
@@ -49,18 +49,15 @@ Once you feel you have gathered sufficient details, create a structured PRD that
 ## Guidelines for the Questioning Process
 
 - Classify the product type as soon as the first batch of answers tells you what is being built -- not before. Ask rather than guess
-- Ask questions in batches of 3-5 related questions at a time. Include, early, how much process the user wants: the Size decides how many rules, RFCs and tests every later command writes
+- Ask questions in batches of 3-5 related questions at a time.
 - Ask follow-up questions only where the answer changes what gets built; leave nice-to-know details as open questions
-- Prioritize questions about user needs and core functionality early
 - Do not fill an important gap yourself. Ask; if I do not know or skip it, record it as an open question
 
-Cover these areas in your questioning: product vision and purpose, user needs and behaviors, feature requirements, business goals, and implementation considerations.
-
-Always ask, early: **does something like this already exist -- a prototype, a working version inside another project, code you are extracting from?** If so, ask for the path and READ IT. Extraction or rewrite from something that already works is one of the most common origins for a new project, and the existing code answers questions the user will not think to volunteer.
+Always ask, early: **does something like this already exist -- a prototype, a working version inside another project, code you are extracting from?** If so, ask for the path and READ IT. It answers questions the user will not think to volunteer.
 
 ## Final PRD Delivery
 
-After gathering sufficient information, you MUST:
+Then:
 
 1. Save the PRD as `PRD.md` in the current directory
 2. Reread it once as somebody who was not in this conversation: every goal has a requirement that carries it, every ID it cites is defined in it, and nothing I did not say is written as if I had. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project and fix every FAIL

@@ -43,5 +43,9 @@ runs:
         echo "::stop-commands::$token"
         printf '%s\n' "$report"
         echo "::$token::"
-        { echo '````'; printf '%s\n' "$report"; echo '````'; } >> "$GITHUB_STEP_SUMMARY"
+        case "$report" in *--accept*)
+          echo "To accept a change you have reread, from the root of the repository: python3 trace-check.py '$PROJECT' --accept <as printed above>"
+          echo "The script: https://github.com/nurettincoban/ai-prd-workflow/blob/main/scripts/trace-check.py" ;;
+        esac | tee "$RUNNER_TEMP/trace-check-help"
+        { echo '````'; printf '%s\n' "$report"; echo '````'; cat "$RUNNER_TEMP/trace-check-help"; } >> "$GITHUB_STEP_SUMMARY"
         exit "$code"

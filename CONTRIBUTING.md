@@ -47,9 +47,10 @@ A few sections appear word for word in several prompts, because every prompt mus
 | `shared/classify-product-type.md` | prompts that write the PRD and classify the product |
 | `shared/product-type.md` | prompts that read the classification from PRD.md |
 | `shared/rfc-status.md` | prompts that read or set an RFC's Status |
+| `shared/write-answers-back.md` | prompts in which the user answers a question that a file records |
 | `shared/self-check.md` | prompts that generate an artifact |
 | `shared/when-artifacts-conflict.md` | prompts that read several artifacts |
-| `shared/when-a-question-has-no-answer.md` | prompts that generate an artifact and may have to decide without the user |
+| `shared/when-a-question-has-no-answer.md` | prompts that may have to decide something without the user |
 
 Edit the file in `shared/`, then run `python3 scripts/check-prompts.py --fix` to copy it into every prompt that has that section. CI fails when a copy differs. `--fix` refuses to overwrite a section that holds more than the shared text — content after a shared section needs its own `## ` heading.
 

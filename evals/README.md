@@ -1,6 +1,6 @@
 # Evals
 
-A [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite that measures what the workflow adds over a plain agent. Every case runs twice: with this plugin loaded, and without it. The difference (Δ) is what the workflow contributed. So far that is almost nothing on single steps; see [Results](#results).
+A [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite that measures what the workflow adds over a plain agent. Three of the four cases have been run. Every case runs twice: with this plugin loaded, and without it. The difference (Δ) is what the workflow contributed. So far that is almost nothing on single steps; see [Results](#results).
 
 | Case | Fixture | What a grader checks |
 |---|---|---|

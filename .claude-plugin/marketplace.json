@@ -3,7 +3,7 @@
   "owner": {
     "name": "Nurettin Coban"
   },
-  "description": "Decide what to build before your agent builds it: PRD, features, rules and sequenced RFCs for AI coding agents",
+  "description": "A lockfile for your spec, and the prompts that write it: PRD, features, rules and RFCs for AI coding agents",
   "plugins": [
     {
       "name": "prd-workflow",

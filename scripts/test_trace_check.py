@@ -283,7 +283,7 @@ class TraceCheckTest(unittest.TestCase):
             ("**Requirement**: FR-1", index, seen),
             ("**Implements**: FR-1", index, seen),
             ("**Requirements**: FR-0 to FR-2", index, seen),
-            ("## Requirements\n- FR-1", index, refused),
+            ("## Requirements\n- FR-1", index, seen),
             ("Builds FR-1", index, refused),
             ("**Requirements**: FR-1", index.replace("Status", "State"), seen),
             ("**Requirements**: FR-1", "| # | RFC | Status |\n|---|---|---|\n| 1 | RFC-001 | Implemented |\n", seen),
@@ -299,9 +299,24 @@ class TraceCheckTest(unittest.TestCase):
                         run(root, "--accept")
                         edit(root, name, old, new)
                         self.assertEqual(run(root)[0], 1, run(root)[1])
-        for text in ("**Acceptance criteria**\n\n1. One row\n", "## Acceptance criteria\n\n- One row\n"):
+        for text in ("**Acceptance criteria**\n\n1. One row\n", "## Acceptance criteria\n"):
             root = project({"PRD.md": "# P\n- **FR-1**: x\n", rfc_file: "# RFC-001\n**Requirements**: FR-1\n\n" + text, "RFCS.md": index})
             self.assertEqual(run(root)[0], 1)
+
+    def test_the_readme_shows_what_its_demo_prints(self):
+        top = SCRIPT.parent.parent
+        if not (top / "README.md").exists():
+            self.skipTest("only in the repository")
+        root = Path(tempfile.mkdtemp(dir=TEMP.name)) / "td"
+        shutil.copytree(top / "examples/todo-cli", root)
+        run(root, "--accept")
+        edit(root, "PRD.md", "It is not an error to mark", "It is an error to mark")
+        printed = [line.strip() for line in run(root)[1].splitlines()]
+        for name in ("README.md", "site/index.html"):
+            text = (top / name).read_text(encoding="utf-8")
+            shown = text[text.index("FAIL  FR-3 in PRD.md was reworded"):]
+            for line in re.split(r"```|</pre>", shown)[0].strip().splitlines():
+                self.assertIn(line.strip(), printed, name)
 
     def test_ids_it_does_not_follow_are_named(self):
         code, out = run(project({"PRD.md": "# PRD\n### EXP-1: Export\nx\n### EXP-2: Import\ny\n"}))
@@ -644,9 +659,10 @@ class SpecDriftTest(unittest.TestCase):
 
     def test_criteria_it_cannot_follow_are_reported(self):
         files = dict(CLEAN)
-        files["RFCs/RFC-001-Core.md"] += "\n## Acceptance Criteria\n\n- A valid URL works\n"
-        self.assertIn("no numbered acceptance criteria found", run(project(files))[1])
-        files["RFCs/RFC-001-Core.md"] = CLEAN["RFCs/RFC-001-Core.md"] + "\n## Acceptance Criteria\n\n### F1\n1. A\n### F2\n1. B\n"
+        bare = files["RFCs/RFC-001-Core.md"].split("## Acceptance criteria")[0]
+        files["RFCs/RFC-001-Core.md"] = bare + "## Acceptance Criteria\n\n        - A valid URL works\n"
+        self.assertIn("acceptance criteria of RFC-001 have no numbers", run(project(files))[1])
+        files["RFCs/RFC-001-Core.md"] = bare + "## Acceptance Criteria\n\n        ### F1\n        1. A\n        ### F2\n        1. B\n"
         self.assertIn("two criteria are numbered 1", run(project(files))[1])
 
     def test_a_criterion_added_to_built_code_is_a_change(self):
@@ -771,7 +787,7 @@ class SpecDriftTest(unittest.TestCase):
         tests.write_text("def test_x():  # RFC-1#2, RFC-7#1\n    pass\n", encoding="utf-8")
         out = run(root)[1]
         self.assertNotIn("RFC-1#2", out)
-        self.assertIn("there is no RFC-007", out)
+        self.assertIn("there is no RFC-7", out)
         edit(root, "RULES.md", "- **SEC-1**: Validate all input (NFR-2)", "")
         self.assertIn("FAIL  SEC-1 is recorded in trace-lock.json but is gone", run(root)[1])
 
@@ -845,6 +861,61 @@ class SpecDriftTest(unittest.TestCase):
             (root / name).unlink()
         run(root, "--accept", "RFC-001")
         self.assertNotRegex((root / "trace-lock.json").read_text(encoding="utf-8"), '"(CODE|TESTS)-001"')
+
+    def test_a_month_of_ordinary_edits_is_quiet(self):
+        """None of these changes what a requirement asks for."""
+        prd = ("# P\n\n## Overview\n\n| ID | Title | Priority | State |\n|---|---|---|---|\n| FR-1 | Export | Must | open |\n\n"
+               "### FR-1: Export invoices\n\nAs CSV.\n\n## Quality\n\n- **NFR-1**: Audit log kept 7 years\n\nReviewed by Sam.\n")
+        root = project({**CLEAN, "PRD.md": prd, "FEATURES.md": CLEAN["FEATURES.md"].replace("FR-2, NFR-1", "NFR-1"),
+                        "RULES.md": "- **SEC-1**: Validate (NFR-1)\n- **ARCH-1**: Layers\n"})
+        run(root, "--accept")
+        git(root, "init", "-q", "-b", "main")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "base")
+        self.assertEqual(run(root, "--since", "main")[0], 0, run(root)[1])
+        edits = [
+            ("PRD.md", "## Overview", "## Contents\n\n- [FR-1: Export invoices](#fr-1-export-invoices)\n\n## Overview"),
+            ("PRD.md", "Reviewed by Sam.", "Reviewed by Ann."),
+            ("PRD.md", "| open |", "| shipped |"),
+            ("PRD.md", "Reviewed by Sam.", "## Plan\n\n- FR-1 and NFR-1 ship in v1.0\n\n**FR-1**: legal wants this by March.\n"),
+            ("PRD.md", "## Quality", "<!-- was:\n- **NFR-1**: Audit log kept 5 years\n-->\n\n## Quality"),
+            ("RFCS.md", "| RFC-002 | Redirect | RFC-001 | Not started |", "| RFC-002 | Redirect | RFC-001 | In progress |"),
+            ("RFCS.md", "| RFC-002 | Redirect | RFC-001 | Not started |", "| RFC-002 | Redirect | RFC-001 | Not started |\n\n## Risks\n\n| Risk | Status |\n|---|---|\n| RFC-002 may slip | Open |"),
+        ]
+        for name, old, new in edits:
+            with self.subTest(new):
+                edit(root, name, old, new)
+                code, out = run(root, "--since", "main")
+                self.assertEqual(code, 0, out)
+                git(root, "checkout", "-q", ".")
+        (root / "RFCs/RFC-TEMPLATE.md").write_text("# RFC-000\n", encoding="utf-8")
+        (root / "RFCs/RFC-000-template.md").write_text("# RFC-000\n", encoding="utf-8")
+        text = (root / "FEATURES.md").read_text(encoding="utf-8").splitlines()
+        (root / "FEATURES.md").write_text("\n".join(l + (" Sprint |" if "ID" in l else "---|" if "--|" in l else " S12 |") if l.startswith("|") else l for l in text), encoding="utf-8")
+        self.assertEqual(run(root, "--since", "main")[0], 0, run(root)[1])
+
+    def test_criteria_without_numbers_are_followed_as_one_block(self):
+        root = project({"PRD.md": "# P\n- **FR-1**: x\n", "RFCS.md": "| RFC | Status |\n|---|---|\n| RFC-1 | Implemented |\n",
+                        "RFCs/RFC-1-a.md": "# RFC-1\n**Requirements**: none\n\n## Acceptance criteria\n\n- [ ] One row\n- [x] A header\n"})
+        run(root, "--accept")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+        edit(root, "RFCs/RFC-1-a.md", "One row", "Two rows")
+        self.assertIn("FAIL  RFC-1 is marked as built, but criteria all changed", run(root)[1])
+        run(root, "--accept", "CODE-1:all")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_ranges_and_numbers_in_other_shapes(self):
+        rfc = "# RFC-1\n**Requirements**: FR-1\u20133\n\n## Acceptance criteria\n\n1.1 One\n"
+        root = project({"PRD.md": "# P\n- **FR-1**: a\n- **FR-2**: b\n- **FR-3**: c\n", "RFCs/RFC-1-a.md": rfc.replace("1.1 One", "1.1. One\n1.2. Two\n1.3. Three"),
+                        "RFCS.md": "| RFC | Status |\n|---|---|\n| RFC-1 | Implemented |\n",
+                        "TEST-STRATEGY.md": "## RFC-1: a\n| Criterion | Test |\n|---|---|\n| 1.1-1.3 | all |\n", "tests/test_a.py": "# RFC-1#1.1 RFC-001#1.2\n"})
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("there is no RFC", out)
+        self.assertIn("RFC-1", run(root, "--impact", "FR-2")[1])
+        code, out = run(root, "--accept", "FR-2")
+        self.assertEqual(code, 2)
+        self.assertIn("--accept RFC-1:FR-2", out)
 
     def test_since_on_a_branch_that_is_behind(self):
         root = committed()

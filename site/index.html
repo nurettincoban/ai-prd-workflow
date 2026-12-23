@@ -211,10 +211,10 @@ footer .langs a { margin-right: 10px; }
     <p class="eyebrow">For projects built with AI coding agents</p>
     <h1>A lockfile for your spec.</h1>
     <p class="lede">Your agent built the code from the requirements. Then someone changed one sentence in the requirements. Every link still resolves, the tests still pass, and the code now does the opposite of what the spec says. This makes that fail, in your agent and in CI.</p>
-    <pre class="code">FAIL  FR-3 in PRD.md was reworded after CLI-3 (rule), F8 (feature) were written against it
+    <pre class="code">FAIL  FR-3 in PRD.md was reworded after CLI-3 (rule), F8 (feature), NAME-2 (rule) were written against it
         was: ... that id as done. It is not an error to mark an already-done ...
         now: ... that id as done. It is an error to mark an already-done ...
-        built on those: RFC-003 with its test plan and code</pre>
+        built on those: RFC-002 with its test plan and code, RFC-003 with its test plan and code, RFC-004 with its test plan and code</pre>
     <div class="hero-ctas">
       <a class="btn primary" href="#drift">Try it in a minute</a>
       <a class="btn" href="#install">Install the prompts</a>
@@ -284,7 +284,7 @@ jobs:
         <div class="rule"><h3>The check reads both examples correctly</h3><p>Rewording each of the 521 lines in two example projects that something else relies on is flagged 521 times, and formatting edits never. That shows the parser works on these documents, not how often real projects drift.</p></div>
         <div class="rule"><h3>It does not make an agent smarter</h3><p>In <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/evals/README.md#does-the-drift-check-help-an-agent">18 runs</a>, agents told to look for drift found it with or without the check. Its use is that nobody has to ask.</p></div>
         <div class="rule"><h3>Nor do the prompts</h3><p>Asked to review a PRD, <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/evals/README.md#results">a plain agent found the same ten problems</a>. What the prompts add is the written record the check needs.</p></div>
-        <div class="rule"><h3>A run you can read</h3><p><a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/todo-cli">todo-cli</a>: a ten-line idea taken to reviewed code and 91 passing tests, including the reviews that sent it back.</p></div>
+        <div class="rule"><h3>A run you can read</h3><p><a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/todo-cli">todo-cli</a>: a ten-line idea taken to reviewed code and 91 tests, including the reviews that sent it back.</p></div>
       </div>
     </div>
   </section>

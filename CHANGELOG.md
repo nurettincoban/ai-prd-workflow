@@ -20,6 +20,7 @@ A lockfile for your spec. The first eval run showed that the review prompts find
 - One word replaced in many requirements is one failure and one `--accept 'old=>new'`. A merge conflict in the lock file is joined by `--accept`, which accepts nothing new while doing so
 - A built RFC that the check cannot follow, because it names no requirement, has no numbered criteria or no Status, fails instead of passing in silence. `FR-1 to FR-3` cites FR-2 too, and every definition of an ID counts, so a summary cannot hide an edit to the requirement
 - With `--since`, work that is not recorded in the lock file fails, as with any lock file
+- Ordinary edits stay quiet: a table of contents, a release plan that names IDs, a commented-out line, a new or updated progress column (status, owner, sprint, ...), starting work on an RFC. Criteria without numbers are followed as one block, so a project with finished, hand-written RFCs can adopt the check as it is
 - An RFC marked Reviewed fails while a **(blocking)** follow-up against it is open
 - An eval case, `workflow-status-finds-reworded-specs`, that measures drift with and without the workflow. Not run yet
 - `evals/README.md`: a comparison of 18 subagent runs. Agents with the script found no more changed requirements than agents without it, and on one fixture slightly fewer
@@ -35,7 +36,8 @@ A lockfile for your spec. The first eval run showed that the review prompts find
 - `/manage-changes` records the current wording before its first edit when there is no lock yet, searches criteria and tests for the old behavior and not only for IDs, reproduces a bug before filing it, and rewords a changed criterion in place
 - A change to a feature that no RFC covers, as in a project that started from `/document-existing`, becomes a planned feature of its own. Before, nothing ever built it
 - `/review-rfc` records the commit of every round, so the next one knows what changed since; every command ends by naming the next
-- The other prompts lost lists that modern models follow anyway
+- `/implement-rfc` accepts an RFC you wrote yourself, without the other files, and can dispute a blocking issue; `/review-rfc` withdraws or keeps it, so an argument no longer loops
+- Roles, category lists and reasons that repeat the rule are gone from the prompts
 - `install.sh` refreshes the bundled scripts even when a skill is unchanged or edited
 - **High conflict** now means one thing: following it breaks a requirement or goal. An open question an RFC depends on is an assumption, which `/implement-rfc` asks about. Before, every guess an RFC used was a High conflict and blocked the whole plan: both end-to-end runs we made would have refused to implement their first RFC
 - `/test-strategy` rows that prove a goal or a rule name it instead of borrowing a criterion's number; `/generate-rfcs` can record a cold read as `not run`; `/generate-rules` states a minimum version for languages

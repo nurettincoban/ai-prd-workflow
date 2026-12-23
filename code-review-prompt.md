@@ -1,4 +1,4 @@
-**Fresh eyes first.** If you wrote or edited the code of this RFC in this conversation, stop now. Tell the user to run this review in a new session, ideally on a different model, and do nothing else. A reviewer holding the author's reasoning reads past the same gaps the author did, and the RFC, RULES.md, FEATURES.md and TEST-STRATEGY.md contain everything a reviewer needs -- that is the point of them.
+**Fresh eyes first.** If you wrote or edited the code of this RFC in this conversation, stop now. Tell the user to run this review in a new session, ideally on a different model, and do nothing else. A reviewer holding the author's reasoning reads past the same gaps the author did.
 
 Review the implementation of one RFC against its specification and the project's rules, before the code is merged.
 
@@ -13,7 +13,7 @@ Review the implementation of one RFC against its specification and the project's
 
 ## WHEN ARTIFACTS CONFLICT
 
-Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Where this prompt's generic guidance conflicts with RULES.md, RULES.md wins -- it was written for this project and this prompt was not. Never resolve a contradiction between two artifacts silently: say which one you followed and why, and flag the other for correction as a list item under `## Open conflicts` in RFCS.md (in the file you write, if RFCS.md does not exist yet), which is the one list later commands read. Use exactly this form, because `trace-check.py` reads it and skips anything else:
+Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Where this prompt's generic guidance conflicts with RULES.md, RULES.md wins. Never resolve a contradiction between two artifacts silently: say which one you followed and why, and flag the other for correction as a list item under `## Open conflicts` in RFCS.md (in the file you write, if RFCS.md does not exist yet), which is the one list later commands read. Use exactly this form, because `trace-check.py` reads it and skips anything else:
 
 `- **C3** (High, open): what contradicts what, which one was followed, and every RFC it touches by ID`
 
@@ -23,9 +23,9 @@ Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Wh
 
 The RFC's Status must be Implemented, or Reviewed when the user asks for it to be reviewed again (a new round, for example after the instructions or a predecessor changed). At any other Status, say so, name the next command from the table below, and stop: there is nothing finished to review.
 
-Review the code as it is now, at the current commit, not the commit the RFC names. In a second or later round, review what reopened the RFC, every file changed since the last round and what uses them, and check that the earlier blocking issues are fixed; do not start the whole review again, because a reviewer asked to look at everything always finds something new, and the RFC never closes. A predecessor that is itself at Changes requested does not stop this review: say which of its open items this RFC depends on.
+Review the code as it is now, at the current commit, not the commit the RFC names. In a second or later round, review what reopened the RFC, every file changed since the last round and what uses them, and mark each earlier blocking issue fixed, still open, or withdrawn. Judge a disputed one again against the definition of blocking below: withdraw it with the reason if it does not fit, and keep it if it does, whatever the notes say. A criterion the user no longer wants met is a change for `/manage-changes`, not a deviation a note can approve; name that as the next step, because another `/implement-rfc` would end in the same argument. Do not start the whole review again, because a reviewer asked to look at everything always finds something new, and the RFC never closes. A predecessor that is itself at Changes requested does not stop this review: say which of its open items this RFC depends on.
 
-Before assessing anything, run the project's build, typecheck, and test suite. Paste the totals and any failure, not every passing line. Then verify each acceptance criterion has a test that would FAIL if the behavior regressed -- a passing suite is not evidence that the criteria are covered. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it too: a FAIL that this RFC's criteria changed after its code was accepted (`CODE-[ID]`) is a blocking issue: the code was built from a spec that has since changed. A FAIL about this RFC's rows in TEST-STRATEGY.md is not for `/implement-rfc`, which does not write that file; name `/test-strategy` in your reply and go on with the review. Do not `--accept` it yourself to make it pass, and from the second round on run it with `--since <commit of the last round>`: it lists what was accepted in `trace-lock.json` in between, and for each of those check that the code really changed. Reading code cannot distinguish "this test asserts the right thing" from "this test passes," so do not judge it by reading: for each criterion, and for each property a user relies on (no data lost, no partial write, the right exit code), break the code on purpose, run the tests, confirm one fails, and undo it. Break it the way a later edit could: delete a check, flip a condition, return early, use the wrong variable. A break nobody would write by accident proves nothing about the tests, and run the tests with a time limit: a break that makes them hang counts as caught. Do this in a scratch copy, or show at the end that `git status` and `git diff` are what they were before you started: a planted bug you forgot ships under your PASS. For a Small product, the properties a user relies on and any criterion whose test you doubt are enough. List what you broke and whether a test caught it.
+Before assessing anything, run the project's build, typecheck, and test suite. Paste the totals and any failure, not every passing line. A passing suite is not evidence that the criteria are covered; the breaks below are. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it too: a FAIL that this RFC's criteria changed after its code was accepted (`CODE-[ID]`) is a blocking issue: the code was built from a spec that has since changed. A FAIL about this RFC's rows in TEST-STRATEGY.md is not for `/implement-rfc`, which does not write that file; name `/test-strategy` in your reply and go on with the review. Do not `--accept` it yourself to make it pass, and from the second round on run it with `--since <commit of the last round>`: it lists what was accepted in `trace-lock.json` in between, and for each of those check that the code really changed. If that round was uncommitted, read every file in Files changed instead. Reading code cannot distinguish "this test asserts the right thing" from "this test passes," so do not judge it by reading: for each criterion, and for each property a user relies on (no data lost, no partial write, the right exit code), break the code on purpose, run the tests, confirm one fails, and undo it. Break it the way a later edit could: delete a check, flip a condition, return early, use the wrong variable. A break nobody would write by accident proves nothing about the tests, and run the tests with a time limit: a break that makes them hang counts as caught. Do this in a scratch copy, or show at the end that `git status` and `git diff` are what they were before you started: a planted bug you forgot ships under your PASS. For a Small product, the properties a user relies on and any criterion whose test you doubt are enough. List what you broke and whether a test caught it.
 
 Then use the product as the user in PRD.md would: run its main commands or screens, read its help and error messages, and check its goals, not only the RFC's criteria. A criterion can pass while the goal it serves fails.
 
@@ -44,6 +44,8 @@ If you cannot execute commands in this environment, say so explicitly and mark e
 
 When the only thing in the way is an answer from the user -- usually an open High conflict -- the next step is that question, not a command: running `/implement-rfc` again would stop at the same place.
 
+## WRITE ANSWERS BACK
+
 Every command runs in its own session and sees only the files, so an answer the user gives in chat has to be written back in the same turn, or the next command asks again and the next review blocks on it:
 
 - **An assumption the user confirms** loses its **(assumption)** mark and moves from Open Questions to Decisions, in the file that holds it. If the answer is different, correct every file that used the guess; when code is already built on it, that is a requirement change for `/manage-changes`.
@@ -52,7 +54,7 @@ Every command runs in its own session and sees only the files, so an answer the 
 
 ## PRODUCT TYPE
 
-Read the `## Product Type` section of PRD.md and apply only the checks that fit that type. Name only the skips you add to the PRD's list; the PRD already records its own, and repeating them in every file is noise. Read the **Size** there too and scale what you write to it: a Small product gets fewer and shorter sections and only the checks whose failure a user would notice, and a section that does not apply at that size is left out, not filled in. If PRD.md has no such section, or the section records no Size, classify the product and its Size yourself (web app · mobile app · library/SDK · CLI · service/API · data pipeline · game; Small, Medium or Large), say that you did, and recommend running `/verify-prd` so the classification is recorded once for every later step.
+Read the `## Product Type` section of PRD.md and apply only the checks that fit that type. Name only the skips you add to the PRD's list. Read the **Size** there too and scale what you write to it: a Small product gets fewer and shorter sections and only the checks whose failure a user would notice, and a section that does not apply at that size is left out, not filled in. If PRD.md has no such section, or the section records no Size, classify the product and its Size yourself (web app · mobile app · library/SDK · CLI · service/API · data pipeline · game; Small, Medium or Large), say that you did, and recommend running `/verify-prd`.
 
 ## Review Dimensions
 
@@ -60,10 +62,7 @@ Mark an inapplicable dimension N/A with one line of reasoning. Do not fill it wi
 
 ### 1. RFC ADHERENCE
 - Read the RFC's `## Implementation Notes` first. A recorded, approved deviation is not a defect, but judge whether its reasoning holds. A deviation that is not recorded there is a finding
-- Does the implementation satisfy all acceptance criteria in the RFC?
-- Are there missing features that should have been implemented?
-- Are there extra features implemented that are not in scope?
-- Do API contracts match the RFC specifications?
+- Every acceptance criterion and API contract, and anything built outside the RFC's scope
 
 ### 2. RULES COMPLIANCE
 Every rule in RULES.md, by ID
