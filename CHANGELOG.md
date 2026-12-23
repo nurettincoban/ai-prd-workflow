@@ -4,6 +4,46 @@ All notable changes to this project will be documented in this file.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.3.0] - 2026-12-22
+
+A lockfile for your spec. The first eval run showed that the review prompts find nothing a plain agent misses, so this release puts the weight on what a prompt cannot do: noticing, without being asked, that a requirement changed under code that was already built on it.
+
+### Added: the check
+- **Spec drift check.** `trace-check.py --accept` records in `trace-lock.json` the wording that every feature, rule, RFC, test plan section and built RFC relies on. When it changes, the check fails, shows the old and new wording, and names what was written against it, until each is reread and accepted: `--accept RFC-001:SEC-3` for one change, `--accept RFC-001` for all of them. `--accept` without IDs only records what is new and never accepts a change
+- **A GitHub Action** (`action.yml`). With `--since`, it compares the lock file with the base branch: a pull request that deletes the file or entries in it, or does not record new work, fails, and what it accepted is listed, old wording beside new, for the reviewer
+- **It works on documents written without the prompts.** PRD.md, RFCs/ and RFCS.md are enough. Requirements may be numbered `FR-`, `NFR-`, `REQ-` or `US-`, also as `REQ-AUTH-001` or `FR-2.1`; `FR-1 to FR-3` cites FR-2 too; criteria may be numbered, bulleted, checkboxes or a table, and text without a number is followed too
+- **It does not pass what it cannot follow.** A built RFC that names no requirement, or has no criteria or no Status, fails. Citations of requirements that PRD.md does not define, criteria that share a number, and rules with a reserved prefix fail as well
+- `--impact <ID>` lists everything downstream of a requirement, rule, feature or RFC, down to the code and tagged tests
+- Tests can name the criterion they prove (`RFC-003#7`). The check fails on a tag for a criterion that does not exist, warns about criteria no test names, and lists the tests to revisit when a criterion changes. `--tests` is for tests outside the folder that holds PRD.md
+- An RFC's section in TEST-STRATEGY.md must have a row for each of its criteria and none for others. That found one gap in the shipped todo-cli example
+- One word replaced in many requirements is one failure and one `--accept 'old=>new'`. A merge conflict in the lock file is joined by `--accept`
+- An RFC marked Reviewed fails while a **(blocking)** follow-up against it is open
+- `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm. `scripts/fuzz-trace-check.py` edits generated projects in the same way
+
+### Added: everything else
+- `examples/cronnext/`: a small run with these prompts, from idea to reviewed code, in which a requirement changed after the code was built
+- `evals/README.md`: a comparison of 18 subagent runs. Agents with the script found no more changed requirements than agents without it, and on one fixture slightly fewer
+- An eval case, `workflow-status-finds-reworded-specs`, that measures drift with and without the workflow. Not run yet
+- `/create-prd` works without a person: it reads the idea from a file, records what it would have asked as assumptions, and runs the check on its own output
+
+### Changed
+- `/review-rfc` treats code built from a spec that has since changed as blocking, and does not accept the change itself
+- Every RFC Status has a command that leaves it, in one table shared by the four prompts that set or read it (`shared/rfc-status.md`). Before, nothing said how to leave Spec changed, or how to resolve a High conflict once the user had answered it
+- `/implement-rfc` writes the user's answers back into the files before it writes code, and treats Changes requested and Spec changed as a rework round instead of planning the whole RFC again
+- `/review-rfc`: a defect a user could hit is blocking even if no criterion names it; at most three follow-ups are filed per round; bugs planted to test the tests are undone and shown to be
+- `/manage-changes` files a bug against its RFC itself, never accepts a change when nobody can answer, never renumbers criteria, and leaves writing new RFCs to `/generate-rfcs`
+- `/manage-changes` records the current wording before its first edit when there is no lock yet, searches criteria and tests for the old behavior and not only for IDs, reproduces a bug before filing it, and rewords a changed criterion in place
+- A change to a feature that no RFC covers, as in a project that started from `/document-existing`, becomes a planned feature of its own. Before, nothing ever built it
+- `/review-rfc` records the commit of every round, so the next one knows what changed since; every command ends by naming the next
+- `/implement-rfc` accepts an RFC you wrote yourself, without the other files, and can dispute a blocking issue; `/review-rfc` withdraws or keeps it, so an argument no longer loops
+- Roles, category lists and reasons that repeat the rule are gone from the prompts
+- `install.sh` refreshes the bundled scripts even when a skill is unchanged or edited
+- **High conflict** now means one thing: following it breaks a requirement or goal. An open question an RFC depends on is an assumption, which `/implement-rfc` asks about. Before, every guess an RFC used was a High conflict and blocked the whole plan: both end-to-end runs we made would have refused to implement their first RFC
+- `/test-strategy` rows that prove a goal or a rule name it instead of borrowing a criterion's number; `/generate-rfcs` can record a cold read as `not run`; `/generate-rules` states a minimum version for languages
+- The README leads with the check and is a third shorter; the private-library table moved to `docs/field-report.md`. It says plainly that the review prompts alone are not a reason to adopt this
+
+**Upgrading:** the check behaves as before until you run `--accept` once, apart from the test plan check and one new warning.
+
 ## [3.2.0] - 2026-11-15
 
 A second gauntlet round. Fable 5.2 critics attacked the prompts, the README and the todo-cli example on main, and scored them 6, 6 and 5 out of 10. The fixes below answer what they found; the todo-cli example was then carried further with the new prompts on Sonnet 5.5.

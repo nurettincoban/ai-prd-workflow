@@ -2,6 +2,15 @@
 
 This folder is one complete run of the workflow on a very small product: a command-line to-do list called `td`. It goes from a ten-line idea to working, tested, reviewed code. The url-shortener example stops before implementation; this one doesn't.
 
+**Break the spec and see what it reaches** (from a copy, so the example stays as it was):
+
+```bash
+cp -r examples/todo-cli /tmp/td
+python3 scripts/trace-check.py /tmp/td --accept
+sed -i.bak 's/It is not an error to mark/It is an error to mark/' /tmp/td/PRD.md
+python3 scripts/trace-check.py /tmp/td
+```
+
 Every command ran on **Claude Sonnet 5.5** (`claude-sonnet-5-5`), cold reads included. Each step was its own agent with a fresh context and no notes, and it saw only the skill's instructions and the project files. Nobody answered questions during the run. Wherever a command would have asked you something, it decided, marked the decision **(assumption)** and listed it, so you can see what an interactive run would have put in front of you.
 
 The run has two parts:
@@ -11,7 +20,7 @@ The run has two parts:
 
 The files from part 1 that part 2 did not touch (the PRD's structure, the 56 rules, the first five RFCs' design) are 3.1.0 output. 3.2.0 would write fewer rules for a product this size, but regenerating them would have changed everything built on them.
 
-Nothing here is hand-edited, including this folder's `CLAUDE.md` and `AGENTS.md`, which `/generate-rules` wrote. There are two exceptions:
+Nothing here is hand-edited, including this folder's `CLAUDE.md` and `AGENTS.md`, which `/generate-rules` wrote. There are three exceptions:
 
 - this README;
 - two lines in [RFCS.md](RFCS.md), written by the person running the example: the note that RFC-006 passed its third cold read, and the roadmap line saying it could start;
@@ -98,7 +107,7 @@ What happened next:
 - **RFC-002's first fix claimed the Ctrl-C traceback was gone in 60 of 60 tries.** The reviewer reran it, got 29 of 60, and sent it back. The claim came from a shell loop that cannot deliver Ctrl-C to a background job at all. The second fix measured with a real driver: 72 tracebacks in 252 timed tries before, 48 after, all of them inside Python's own start-up, before `td` runs a line.
 - The reviewer also made "exit 1 after a save" blocking for RFC-002, because it breaks SAFE-6. Fixing it needs the user's answer on Change 3, so **RFC-002 is In progress, waiting for that decision.**
 
-Not everything the workflow can see, it checks. RFC-003 has the same SAFE-6 problem and is still marked Reviewed. Open conflict 12 names it, but this run's RFCS.md predates the conflict format that `trace-check.py` reads, so the check passes.
+Not everything the workflow can see, it checks. RFC-003 has the same SAFE-6 problem and is still marked Reviewed. Open conflict 12 names it, but this run's RFCS.md predates the conflict format that `trace-check.py` reads, so the check says nothing about it. What the check does report on this folder, since 3.3.0, is one failure: [TEST-STRATEGY.md](TEST-STRATEGY.md) has no row for RFC-006's criterion 12. WORKFLOW-STATUS.md had said the plan was behind; the script can now see it by itself.
 
 ## Where it stands
 

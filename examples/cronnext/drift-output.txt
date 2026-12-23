@@ -1,0 +1,26 @@
+trace-check: cronnext
+  12 requirements, 7 features, 9 rules, 2 RFCs
+  FAIL  TEST-STRATEGY.md has no row for RFC-002 criteria 14 -- rerun /test-strategy for it
+  FAIL  RFC-002 criteria 4 changed after their rows in TEST-STRATEGY.md were written -- fix the rows, then --accept TESTS-002:4
+  FAIL  F6 in FEATURES.md was reworded after RFC-002 was written against it
+          was: ... no local-to-instant conversion. An unknown zone throws.
+          now: ... no local-to-instant conversion. An unknown zone throws, and so do options that are given and are not an object (D-5). (changed by CR-001)
+          built on that: RFC-002's test plan and code
+          reread it, fix what no longer holds, then: --accept RFC-002:F6
+  FAIL  F7 in FEATURES.md was reworded after RFC-002 was written against it
+          was: ... A daily job runs exactly once on each matching day, also when its time is removed (Q-1) or repeated (Q-2). Other jobs follow Q-3. Shown on named transition dates in America/New_York and Europe/Berlin; Istanbul only with 2015 or earlier dates.
+          now: ... A daily job runs exactly once for each matching day, also when its time is removed (D-4) or repeated (Q-2). A removed time runs at the first instant after the gap, even when that is the next calendar day. Other jobs follow Q-3. Shown on named transition dates in America/New_York, Europe/Berlin and, for a gap at midnight, America/Nuuk; Istanbul only with 2015 or earlier dates. (changed by CR-001)
+          built on that: RFC-002's test plan and code
+          reread it, fix what no longer holds, then: --accept RFC-002:F7
+  FAIL  FR-7 in PRD.md was reworded after F7 (feature) was written against it
+          was: ... each matching day) fires exactly once on each of those days, including days ... change removes or repeats that time.
+          now: ... each matching day) fires exactly once for each of those days, including days ... change removes or repeats that time. A removed time runs at the first instant after the gap. If the gap takes the end of a day, that instant is already on the next calendar day, so the run due happens then. (changed by CR-001)
+          built on that: RFC-002 with its test plan and code
+          reread it, fix what no longer holds, then: --accept F7:FR-7
+  WARN  RFC-002 is unfinished, and criteria 4, 14 changed since its code was recorded -- bring the code in line before setting it to Implemented, then --accept CODE-002:4 CODE-002:14; tests: test/zone.test.js:60, test/zone.test.js:73
+        4:
+          was: ... Europe/Berlin, after 2026-03-28T12:00:00Z, it gives 2026-03-29T01:00:00Z.
+          now: ... Europe/Berlin, after 2026-03-28T12:00:00Z, it gives 2026-03-29T01:00:00Z. This holds when the instant after the gap is already on the next local date: 30 23 * * * in America/Nuuk after 2026-03-28T12:00:00Z gives 2026-03-29T01:00:00Z (00:00 on 29 March, the run due on 28 March), then 2026-03-30T00:30:00Z. (changed by CR-001)
+        14: added
+  WARN  not recorded in trace-lock.json yet: F6, F7 -- run --accept once they match what they cite
+  5 failure(s), 2 warning(s)

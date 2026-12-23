@@ -1,0 +1,51 @@
+name: Spec drift check
+description: Fail the build when a requirement, rule, feature or criterion changed after something was built on it, or when the planning documents no longer agree
+branding:
+  icon: git-pull-request
+  color: orange
+inputs:
+  path:
+    description: Folder that holds PRD.md
+    default: "."
+  tests:
+    description: Folder to search for tags such as RFC-003#7, from the root of the repository, if the tests are not under path
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PROJECT: ${{ inputs.path }}
+        TESTS: ${{ inputs.tests }}
+        BASE: ${{ github.event.pull_request.base.ref }}
+        CHECKER: ${{ github.action_path }}/scripts/trace-check.py
+      # The report also goes to the job summary, so a reviewer reads it without opening the log.
+      run: |
+        [ -f "$PROJECT/PRD.md" ] || { echo "::error::no PRD.md in '$PROJECT'"; exit 2; }
+        options=()
+        [ -z "$TESTS" ] || options+=(--tests "$TESTS")
+        # Compared with the base branch, a pull request cannot pass by deleting the
+        # record, and what it accepted is listed for the reviewer.
+        if [ -n "$BASE" ]; then
+          # A full clone keeps its history, which tells what this branch changed from what the base did meanwhile.
+          depth=(); [ "$(git -C "$PROJECT" rev-parse --is-shallow-repository)" = false ] || depth=(--depth=1)
+          if git -C "$PROJECT" fetch --quiet ${depth[@]+"${depth[@]}"} origin "refs/heads/$BASE"; then
+            options+=(--since "$(git -C "$PROJECT" rev-parse FETCH_HEAD)")
+          else
+            echo "::warning::could not fetch $BASE, so a removed trace-lock.json would go unnoticed"
+          fi
+        fi
+        code=0
+        report="$(python3 -I "$CHECKER" "$PROJECT" ${options[@]+"${options[@]}"})" || code=$?
+        [ -n "$report" ] || { echo "::error::trace-check.py stopped without a report; this is a bug in it or a usage error, see the lines above"; exit 2; }
+        # The documents are somebody else's text; none of it may act as a log command.
+        token="trace-check-$RANDOM$RANDOM$RANDOM"
+        echo "::stop-commands::$token"
+        printf '%s\n' "$report"
+        echo "::$token::"
+        case "$report" in *--accept*)
+          echo "To accept a change you have reread, from the root of the repository: python3 trace-check.py '$PROJECT' --accept <as printed above>"
+          echo "The script: https://github.com/nurettincoban/ai-prd-workflow/blob/main/scripts/trace-check.py" ;;
+        esac | tee "$RUNNER_TEMP/trace-check-help"
+        { echo '````'; printf '%s\n' "$report"; echo '````'; cat "$RUNNER_TEMP/trace-check-help"; } >> "$GITHUB_STEP_SUMMARY"
+        exit "$code"

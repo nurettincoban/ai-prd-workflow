@@ -14,13 +14,28 @@ You are guiding a project through an RFC-driven development workflow with these 
 | 9 | Manage changes (whenever requirements move) | `changes/CHANGE-REQUEST-<nnn>.md` | `/manage-changes` (prd-change-management-prompt.md) |
 | 10 | Status check (anytime) | this report | `/workflow-status` (workflow-status-prompt.md) |
 
+## RFC STATUS AND OPEN ITEMS
+
+| Status in RFCS.md | Set by | Next command |
+|---|---|---|
+| Not started | `/generate-rfcs` | `/implement-rfc` |
+| In progress | `/implement-rfc`, when it starts writing code | `/implement-rfc`, to finish |
+| Implemented | `/implement-rfc`, when its verification passes | `/review-rfc`, in a new session |
+| Changes requested | `/review-rfc`, or `/manage-changes` when it files a bug | `/implement-rfc`, as a rework round |
+| Spec changed | `/manage-changes` | `/implement-rfc`, as a rework round |
+| Reviewed | `/review-rfc` | none, until a bug or a change reopens it |
+
+When the only thing in the way is an answer from the user -- usually an open High conflict -- the next step is that question, not a command: running `/implement-rfc` again would stop at the same place.
+
+## INSPECT THE PROJECT
+
 Stage 6 comes before stage 7 deliberately: a test plan written after the code is a coverage audit, not a plan.
 
-Inspect the current project to determine workflow progress. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project first (`python3 <path>/trace-check.py .`): it checks IDs, coverage, RFC dependencies and review records mechanically, and its FAIL lines belong in your Inconsistencies section.
+Inspect the current project to determine workflow progress. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project first (`python3 <path>/trace-check.py .`): it checks IDs, coverage, RFC dependencies and review records mechanically, and its FAIL lines belong in your Inconsistencies section. A "was reworded after ..." line comes from `trace-lock.json` and shows a requirement, rule or feature before and after an edit: say whether the meaning changed, and if so what has to be redone. Read its WARN lines too, and do not stop at its list: it compares wording with earlier wording, never code with the spec, so a silent check does not show that the code does what the documents say. Do not run `--accept`: this command only reports.
 
 1. Which artifacts exist: PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCS.md, RFCs/ folder, TEST-STRATEGY.md, reviews/, changes/?
-2. Which RFCs are implemented? Start from the Status column in RFCS.md, which `/implement-rfc`, `/review-rfc` and `/manage-changes` keep current, then verify it: spot-check the acceptance criteria of every RFC it marks Implemented or Reviewed against the actual code, and report any status the code does not support. Do not assume an RFC is done just because code exists, or because the column says so.
-3. Which RFCs have been reviewed? Check `reviews/` for a report per implemented RFC. An RFC counts as reviewed only if its Status is Reviewed and the last `## Round` of its review has no blocking issues; an RFC back at Implemented after Changes requested has an old review on file and fixes nobody has reviewed yet — an implemented RFC with no review is the most common real-world gap, and reviews are exactly what gets skipped under deadline.
+2. Which RFCs are implemented? Start from the Status column in RFCS.md, which `/implement-rfc`, `/review-rfc` and `/manage-changes` keep current, then verify it: spot-check the acceptance criteria of every RFC it marks Implemented or Reviewed against the actual code, and report any status the code does not support.
+3. Which RFCs have been reviewed? Check `reviews/` for a report per implemented RFC. An RFC counts as reviewed only if its Status is Reviewed and the last `## Round` of its review has no blocking issues; an RFC back at Implemented after Changes requested has an old review on file and fixes nobody has reviewed yet.
 4. What is still unconfirmed? Count the open questions and **(assumption)** markers in PRD.md, FEATURES.md, RULES.md and the RFCs, the entries under `## Open conflicts` in RFCS.md, and the open `## Follow-ups` there. Name the ones an RFC that is In progress or Implemented depends on: that is code built on a guess nobody confirmed.
 5. Are there open change requests in `changes/` whose decisions are still pending?
 6. Any signs of drift: code that contradicts the PRD or RULES.md, features in the codebase with no RFC, an RFC implemented before its declared predecessors, deviations in code that the RFC's Implementation Notes do not record?
@@ -37,9 +52,9 @@ Then report:
    ```
    RFC-001  Reviewed          implemented ✅   reviewed ✅
    RFC-002  Changes requested implemented ✅   reviewed ❌ (blocking issues open)
-   RFC-003  In progress       implemented ❌   reviewed ❌
+   RFC-003  Spec changed      implemented ❌ (criteria 2, 5 changed)   reviewed ❌
+   RFC-004  In progress       implemented ❌   reviewed ❌
    ```
 
-   A single "reviews done" row hides which RFCs were actually reviewed. Report them individually.
 3. **Inconsistencies** — anything drifted, skipped, or contradictory, with file references
-4. **Next step** — the single recommended next action, with the exact command or prompt to run
+4. **Next step** — the single recommended next action, with the exact command or prompt to run. For an RFC, take it from the status table above. For a bug in finished code it is `/manage-changes`, which files it against the RFC

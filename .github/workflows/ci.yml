@@ -40,12 +40,12 @@ jobs:
 
   trace-check:
     name: trace-check tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04  # the newest image that still offers Python 3.8
     strategy:
       matrix:
         # The scripts promise Python 3.8+; an older interpreter is the reliable
         # way to catch syntax that only newer versions accept.
-        python: ["3.10", "3.12"]
+        python: ["3.8", "3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -53,6 +53,57 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Unit tests for the traceability checker
         run: python -m unittest discover scripts -v
+      - name: Every reworded line in the examples is flagged, and no formatting edit is
+        run: python scripts/measure-drift.py
+      - name: Edits to generated projects are noticed when they matter, and only then
+        run: python scripts/fuzz-trace-check.py
+
+  action:
+    name: The GitHub Action passes and fails when it should
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        with:
+          path: examples/url-shortener/after
+      - id: broken
+        uses: ./
+        continue-on-error: true
+        with:
+          path: examples/url-shortener/before
+      - name: The incomplete example must fail
+        env:
+          OUTCOME: ${{ steps.broken.outcome }}
+        run: test "$OUTCOME" = failure
+
+      - name: A pull request that accepts a change shows it, and one that deletes the lock fails
+        # The action takes the base branch from the event, so this runs its script with a made-up one.
+        run: |
+          project="$RUNNER_TEMP/project"; origin="$RUNNER_TEMP/origin.git"
+          cp -r examples/url-shortener/after "$project"
+          git config --global user.name ci; git config --global user.email ci@example.invalid
+          git init -q --bare "$origin"
+          git -C "$project" init -q -b main
+          git -C "$project" remote add origin "$origin"
+          python3 scripts/trace-check.py "$project" --accept
+          git -C "$project" add -A; git -C "$project" commit -qm base; git -C "$project" push -q origin main
+          ruby -ryaml -e 'puts YAML.load_file("action.yml")["runs"]["steps"][0]["run"]' > "$RUNNER_TEMP/action.sh"
+          check() {
+            PROJECT="$project" TESTS="" BASE=main CHECKER="$PWD/scripts/trace-check.py" bash -e "$RUNNER_TEMP/action.sh"
+          }
+          sed -i 's/^\(- \*\*FR-1\*\*.*\)$/\1 Twice./' "$project/PRD.md"
+          if check; then echo "::error::a reworded requirement passed"; exit 1; fi
+          users="$(python3 - "$project/trace-lock.json" <<'EOF'
+          import json, sys
+          print(*(c + ":FR-1" for c, ups in json.load(open(sys.argv[1]))["links"].items() if "FR-1" in ups))
+          EOF
+          )"
+          # shellcheck disable=SC2086
+          python3 scripts/trace-check.py "$project" --accept $users
+          check | tee "$RUNNER_TEMP/out"
+          grep -q "NOTE  FR-1, accepted for" "$RUNNER_TEMP/out"
+          rm "$project/trace-lock.json"
+          if check; then echo "::error::a deleted lock passed"; exit 1; fi
 
   skills:
     name: Generated skills and install.sh
