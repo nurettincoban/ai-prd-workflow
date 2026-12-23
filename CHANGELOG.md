@@ -18,7 +18,7 @@ A lockfile for your spec. The first eval run showed that the review prompts find
 - An RFC's section in TEST-STRATEGY.md must have a row for each of its criteria and none for others. That found one gap in the shipped todo-cli example
 - One word replaced in many requirements is one failure and one `--accept 'old=>new'`. A merge conflict in the lock file is joined by `--accept`
 - An RFC marked Reviewed fails while a **(blocking)** follow-up against it is open
-- `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm
+- `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm. `scripts/fuzz-trace-check.py` edits generated projects in the same way
 
 ### Added: everything else
 - `examples/cronnext/`: a small run with these prompts, from idea to reviewed code, in which a requirement changed after the code was built

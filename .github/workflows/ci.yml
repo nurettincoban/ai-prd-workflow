@@ -55,6 +55,8 @@ jobs:
         run: python -m unittest discover scripts -v
       - name: Every reworded line in the examples is flagged, and no formatting edit is
         run: python scripts/measure-drift.py
+      - name: Edits to generated projects are noticed when they matter, and only then
+        run: python scripts/fuzz-trace-check.py
 
   action:
     name: The GitHub Action passes and fails when it should

@@ -1002,6 +1002,26 @@ class SpecDriftTest(unittest.TestCase):
         """If this fails after a change to the parser, every lock out there fails too: raise READER, and record the example again."""
         self.assertIn("0 failure(s), 0 warning(s)", run(SCRIPT.parent.parent / "examples/cronnext")[1])
 
+    def test_a_table_right_below_a_requirement_or_a_list(self):
+        prd = "# P\n\n- **FR-1**: Errors use these codes:\n\n| Case | Code |\n|---|---|\n| missing | 404 |\n\n- **FR-2**: An invoice can be printed.\n"
+        rfc = "# R\n**Requirements**: FR-1\n\n## Acceptance criteria\n\n- Each request answers as below.\n\n| # | Request | Status |\n|---|---|---|\n| 1 | GET /missing | 404 |\n"
+        for name in ("PRD.md", "RFCs/RFC-001-a.md"):
+            root = project({**self.HAND, "PRD.md": prd, "RFCs/RFC-001-a.md": rfc})
+            run(root, "--accept")
+            self.assertEqual(run(root)[0], 0, run(root)[1])
+            edit(root, name, "|---|---|", "| ----- | :---: |")
+            self.assertEqual(run(root)[0], 0, run(root)[1])
+            edit(root, name, "404", "410")
+            self.assertEqual(run(root)[0], 1, name)
+
+    def test_steps_below_a_bullet_are_no_criteria(self):
+        rfc = "# R\n**Requirements**: FR-1\n\n## Acceptance criteria\n\n- Import works:\n  1. upload\n  2. see the rows\n- Export works:\n  1. click\n  2. save\n"
+        root = project({**self.HAND, "RFCs/RFC-001-a.md": rfc})
+        run(root, "--accept")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+        edit(root, "RFCs/RFC-001-a.md", "- Export", "\n- Export")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
     def test_a_label_nobody_reads_is_named(self):
         rfc = self.HAND["RFCs/RFC-001-a.md"].replace("**Requirements**: FR-1,\nFR-2", "**PRD refs**: FR-1, FR-2").replace("One row per item", "One row per item (FR-1)")
         out = run(project({**self.HAND, "RFCs/RFC-001-a.md": rfc}))[1]

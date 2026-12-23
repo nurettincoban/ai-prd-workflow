@@ -1,13 +1,13 @@
 # Example: cronnext, with one requirement changed after the code was built
 
-A small JavaScript library that says when a cron expression fires next, taken from a [seven-line idea](IDEA.md) to reviewed code with the 3.3.0 prompts. It shows what the other examples cannot: a real change to the spec after the code existed, and what the check said about it.
+A small JavaScript library that says when a cron expression fires next, taken from a [six-line idea](IDEA.md) to reviewed code with the 3.3.0 prompts. It shows what the other examples cannot: a real change to the spec after the code existed, and what the check said about it.
 
 ## What happened
 
 1. **Idea to code.** Two RFCs, nine rules, 275 lines of code. (The [todo-cli](../todo-cli/) run, made before the prompts scaled to the project's size, had six RFCs and 56 rules for 504 lines.)
 2. **The first review sent both RFCs back.** The second passed RFC-001 and found that RFC-002 broke a goal: the PRD promised one run of a daily job on every calendar day, but in `America/Nuuk` the clocks skip the last hour of 28 March 2026. `30 23 * * *` then has no run dated 28 March and two dated 29 March. The first review had seen this and called it harmless.
 3. **The person running the example decided** to keep what the code does and to change the requirement instead: [CHANGE-REQUEST-001](changes/CHANGE-REQUEST-001.md).
-4. **The check named what rested on the old wording.** This is part of what it printed right after the edit ([all of it](drift-output.txt)):
+4. **The check named what rested on the old wording.** This is part of what it printed once the documents were edited and before anything was accepted ([all of it](drift-output.txt)):
 
    ```
    FAIL  FR-7 in PRD.md was reworded after F7 (feature) was written against it

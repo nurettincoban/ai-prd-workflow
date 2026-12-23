@@ -39,6 +39,7 @@ Needs:  Python 3.8+, standard library only.
 """
 import difflib
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -80,6 +81,11 @@ def split_row(line):
 
 def is_separator(line):
     return bool(re.match(r"^\s*\|?\s*:?-{3,}", line))
+
+
+def is_ruler(line):
+    """The |---|:--:| line of a table."""
+    return "|" in line and re.fullmatch(r"\s*\|?(?:\s*:?-{3,}:?\s*\|?)+\s*", line) is not None
 
 
 def tables(text):
@@ -341,7 +347,7 @@ def field(text, *names):
     lines = mask_fences(text).splitlines()
     for name in names:
         for i, line in enumerate(lines):
-            m = re.match(rf"^\s*(?:[-*]\s+)?[*_]*{name}[*_]*\s*:[*_]*\s*(.*)$", line, re.I)
+            m = re.match(rf"^\s*(?:[-*+]\s+)?[*_]*{name}[*_]*\s*:[*_]*\s*(.*)$", line, re.I)
             if not m:
                 continue
             value = [m.group(1)]
@@ -521,6 +527,7 @@ BUILT = ("implemented", "reviewed", "done", "shipped", "released", "complete", "
 DROPPED = ("deferred", "dropped", "removed", "rejected", "superseded", "withdrawn", "cancelled", "canceled")
 UNBUILT = ("not started", "draft", "proposed", "planned", "todo", "to do", "to-do", "backlog") + DROPPED
 UNFINISHED = ("in progress", "changes requested", "spec changed")
+PROGRESS = rf"(?:{'|'.join(BUILT + UNFINISHED + UNBUILT)}|open|closed|pass|fail|ok|yes|no|n/a|tbd|wip|blocked|[^\x00-\x7f])|$"  # what a cell that tracks work says
 SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "coverage", "venv", "__pycache__"}
 
 
@@ -531,6 +538,8 @@ def fingerprint(text, keep=True):
     """Hash of the wording. Emphasis, backticks, line wrapping, list markers, checkboxes
     and heading levels do not count: a formatter changes those in every line at once."""
     lines = [re.sub(r"^\s*(?:[-*+]\s+)?(?:\[[ xX]\]\s+)?(?:#{1,6}\s+)?", "", line) for line in text.replace(FENCED, "").splitlines()]
+    # How wide a table is drawn does not count either.
+    lines = [re.sub(r"\s*\|\s*", " | ", line).strip() if line.lstrip().startswith("|") else line for line in lines if not is_ruler(line)]
     # The 2 of "2. **FR-1**: ..." moves when an item is put in above it; FR-1 does not.
     lines = [re.sub(rf"^\s*\d+[.)]\s+(?=[*_\[]*(?:{NODE})\b)", "", line) for line in lines]
     plain = unicodedata.normalize("NFC", " ".join(lines)).replace("`", "")
@@ -596,6 +605,10 @@ def id_texts(text, pattern):
                 depth = len(nxt) - len(nxt.lstrip())
                 starts_item = re.match(r"^\s*(?:[-*+]|\d+[.)])\s", nxt) and kind == "item"
                 after_gap = not lines[end - 1].strip() and (not title_only or nxt.rstrip().endswith(":") or nxt.startswith("|"))
+                if after_gap and nxt.startswith("|"):
+                    # A table of IDs is an index of the requirements; any other one says what this requirement asks for.
+                    rows = itertools.takewhile(lambda row: row.startswith("|"), lines[end:])
+                    after_gap = any(re.match(rf"^\|\s*\**(?:{RULE})\**\s*\|", row) for row in rows)
                 if depth <= indent and (starts_item or after_gap or definition(nxt, pattern)):
                     break
             end += 1
@@ -676,7 +689,7 @@ def rfc_criteria(text, repeated=None):
             wording = criteria[number] + "\n" + wording
         criteria[number] = wording
 
-    columns, of_criteria = [], False
+    columns, of_criteria, listed, bullet = [], False, False, None
     for i, line in enumerate(section):
         if not line.startswith("|"):
             columns = []
@@ -684,13 +697,15 @@ def rfc_criteria(text, repeated=None):
             continue
         elif not columns:
             columns = [re.sub(r"[*_`]", "", c).strip().lower() for c in split_row(line)]
-            # A table with numbers in front is one of criteria when it says so, or when nothing before it was a criterion.
-            of_criteria = bool(re.fullmatch(CRITERIA_COLUMN, columns[0])) or base is None
-            if is_separator((section + [""])[i + 1]) and re.fullmatch(CRITERIA_COLUMN, columns[0]):
+            # Below a list, a table with numbers in front is an example that belongs to the list, unless it says "Criterion".
+            of_criteria = any(re.search(r"\bcriteri|^acs?$", c) for c in columns) or not listed and (bool(re.fullmatch(CRITERIA_COLUMN, columns[0])) or base is None)
+            if of_criteria and is_separator((section + [""])[i + 1]) and re.fullmatch(CRITERIA_COLUMN, columns[0]):
                 continue
-        elif re.fullmatch(CRITERIA_COLUMN, columns[0]):
-            # Only a table of criteria has columns that track work. In any other one, "Status | 404" is the requirement.
-            line = f"| {split_row(line)[0]} | {lasting_cells([''] + columns[1:], [''] + split_row(line)[1:])} |"
+        elif of_criteria and re.fullmatch(CRITERIA_COLUMN, columns[0]) and re.fullmatch(rf"[*_]*(?:AC|Criterion)?[-\s#]*{CRITERION}[*_.]*", split_row(line)[0], re.I):
+            # Only a table of criteria has columns that track work, and even there "Status | 404" is the requirement.
+            cells = split_row(line)
+            names = ["" if n in ("status", "state") and not re.match(PROGRESS, status_of(c)) else n for n, c in itertools.zip_longest(columns, cells, fillvalue="")]
+            line = f"| {cells[0]} | {lasting_cells([''] + names[1:], [''] + cells[1:])} |"
         if line.startswith(FENCED):
             if current:
                 criteria[current] += "\n" + line
@@ -704,6 +719,12 @@ def rfc_criteria(text, repeated=None):
         row = of_criteria and columns and re.match(rf"^\s*\|\s*[*_]*(?:AC|Criterion)?[-\s#]*({CRITERION})[*_.]*\s*\|(.*)", line, re.I)
         item = row or re.match(rf"^\s*(?:[-*+]\s+)?(?:\[[ xX]\]\s+)?(?:[*_]*(?:AC|Criterion)[-\s#]*({CRITERION})\b[*_.):\s]*|"
                                rf"[*_]*({CRITERION})(?:[*_]*[.):][*_]*|\*\*|__)\s+)(.*)", line, re.I)
+        if not line.startswith(("|", "#")) and re.match(r"\s*(?:[-*+]|\d+[.)])\s", line):
+            listed = True
+            if not item and bullet is None:
+                bullet = indent
+        if item and not row and base is None and bullet is not None and indent > bullet:
+            item = None  # numbered steps below a bullet are part of that bullet
         if item and (base is None or indent == base):
             current = next(g for g in item.groups()[:-1] if g)
             base = indent
