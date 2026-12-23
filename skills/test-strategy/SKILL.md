@@ -4,7 +4,7 @@ description: "Write TEST-STRATEGY.md, a test plan per RFC, before the tests are 
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:a2d5c90d08d611ff2312bd6049d06e6578300c9624fb5992d8beb87c726c0472"
+  checksum: "sha256:bd706ffa81db0b57e9e2308766a5ad8b11cd4b6dfecb7943caaa77ab02146b9d"
 ---
 
 Plan the tests for each RFC before its code is written, so `/implement-rfc` writes the tests that prove the RFC and `/review-rfc` can tell which ones are missing.
@@ -55,7 +55,7 @@ A test per criterion is not enough on its own. For each property a user relies o
 
 Below the table, note only what the tests need and the criteria do not say: test data and fixtures, mocks for external services, and prerequisites from earlier RFCs. If RULES.md defines a coverage policy, follow it rather than imposing a percentage of your own.
 
-If `TEST-STRATEGY.md` already exists, update it in place: keep the sections of RFCs that are already implemented, except the rows whose criterion changed: rewrite those from the new wording, then accept them (`--accept TESTS-003:8`). End the file with the gaps that need manual testing, and your reply with the next step: `/implement-rfc` for the first RFC that is Not started or Spec changed.
+If `TEST-STRATEGY.md` already exists, update it in place: keep the sections of RFCs whose code exists, whatever their Status, except the rows whose criterion changed: rewrite those from the new wording, then accept them (`--accept TESTS-003:8`). End the file with the gaps that need manual testing, and your reply with the next step: `/implement-rfc` for the first RFC that is Not started or Spec changed.
 
 ## SELF-CHECK BEFORE FINISHING
 

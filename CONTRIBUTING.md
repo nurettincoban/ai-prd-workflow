@@ -93,7 +93,7 @@ Every one of those has shipped as a real bug: a review record no command produce
 
 ### What the check ignores
 
-`trace-check.py` does not count these as a change of wording: emphasis, backticks, line breaks, list markers, checkboxes, heading levels, HTML comments, and table columns named status, state, owner, assignee, estimate, effort, points, complexity, sprint, milestone, release, due, date, progress, notes, comments, issue, ticket, jira, link or pr (`PROGRESS_COLUMNS`). Every name in that list is a place where an edit passes unseen, so add one only when it can never hold what a requirement asks for.
+`trace-check.py` does not count these as a change of wording: emphasis, backticks, line breaks, list markers, checkboxes, heading levels, HTML comments, and table columns named status, state, owner, assignee, estimate, effort, points, complexity, sprint, milestone, release, due, date, progress, issue, ticket, jira, link, pr, file, files, rfc, rfcs, tested, verified or covered by (`PROGRESS_COLUMNS`). Every name in that list is a place where an edit passes unseen, so add one only when it can never hold what a requirement asks for.
 
 `python3 scripts/measure-drift.py` rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm. Run it after touching the parsing in `trace-check.py`.
 

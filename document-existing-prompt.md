@@ -12,7 +12,7 @@ If I name the area the next piece of work touches, document that area in full an
 
 ## STEP 2: ASK WHAT THE CODE CANNOT TELL YOU
 
-Ask me one batch of 3-5 questions from that list -- the users and their problem, what changes next, what is deliberately out of scope, which odd behaviors are bugs. Wait for the answers before writing anything. If nobody can answer -- a non-interactive run -- write what the code shows, and put every answer you would have needed under `## Open Questions` marked **(assumption)**.
+Ask me one batch of 3-5 questions from that list -- the users and their problem, what changes next, what is deliberately out of scope, which odd behaviors are bugs, and how big the planned work is. Wait for the answers before writing anything. If nobody can answer -- a non-interactive run -- write what the code shows, and put every answer you would have needed under `## Open Questions` marked **(assumption)**.
 
 ## CLASSIFY THE PRODUCT TYPE
 
@@ -36,11 +36,11 @@ If PRD.md already has a `## Product Type` section with a Size, keep it unless so
 
 ## STEP 3: WRITE THE ARTIFACTS
 
-1. **PRD.md** -- the product as built, plus the direction from my answers: Overview, Goals (from my answers), Product Type, Users, Scope (in and out), Functional Requirements and Non-Functional Requirements as the code actually implements them, one per line as `- **FR-1**: text` and `- **NFR-1**: text`, Decisions (choices visible in the code, with their rationale where known), and Open Questions.
-2. **FEATURES.md** -- the table layout `/extract-features` uses, `| ID | Feature | Priority | Source | Complexity | Acceptance Criteria |`, plus a Status column. Every existing capability is a feature with Status `Implemented`, priority Must, and a Source that names both the requirement and the code, such as `FR-3; src/links/create.ts`. Work from my answers gets Status `Planned` and a MoSCoW priority. `/generate-rfcs` plans only the Planned features. A requirement that constrains everything instead of being a feature gets one line under the table, `NFR-3: carried by RULES.md`. A bug I confirmed is not documented as intended behavior: the feature's acceptance criteria state the correct behavior, and the fix is a feature of its own with Status `Planned`.
+1. **PRD.md** -- the product as built, plus the direction from my answers: Overview, Goals (from my answers, `- **G-1**: text`), Product Type, Users, Scope (in and out), Functional Requirements and Non-Functional Requirements as the code actually implements them, one per line as `- **FR-1**: text` and `- **NFR-1**: text`, Decisions (`- **D-1**: text`: choices visible in the code, with their rationale where known), and Open Questions.
+2. **FEATURES.md** -- the table layout `/extract-features` uses, `| ID | Feature | Priority | Source | Complexity | Acceptance Criteria |`, plus the columns Status and Files. Every existing capability is a feature with Status `Implemented`, priority Must, its requirement as the Source and the code that does it under Files (`src/links/create.ts`). Work from my answers gets Status `Planned` and a MoSCoW priority. `/generate-rfcs` plans only the Planned features. A requirement that constrains everything instead of being a feature gets one line under the table, `NFR-3: carried by RULES.md`. A bug I confirmed is not documented as intended behavior: the feature's acceptance criteria state the correct behavior, and the fix is a feature of its own with Status `Planned`.
 3. **RULES.md** -- the conventions the code actually follows: naming, structure, error handling, testing, and dependencies at the versions pinned in the manifests, each rule with a permanent ID such as `- **ARCH-1**: ...`. Where the code is inconsistent, state the dominant pattern and list the exceptions. Do not write a rule the code does not follow -- a rule that contradicts the code it governs gets ignored.
 
-Cite a file path for every claim about existing behavior, and mark anything inferred rather than confirmed as **(inferred)**. A requirement with neither a code reference nor an answer from me behind it is a guess; label it as one.
+Give the code behind every claim: in the Files column of FEATURES.md, and in PRD.md in one `## Sources` list (`FR-1: src/links/create.ts`), never on the line that defines a requirement. `trace-check.py` remembers those lines word for word, and a renamed file would look like a reworded requirement. Mark anything inferred rather than confirmed as **(inferred)**. A requirement with neither a code reference nor an answer from me behind it is a guess; label it as one.
 
 ## SELF-CHECK BEFORE FINISHING
 

@@ -220,7 +220,8 @@ def check_prd(root):
         for name in ["PRD.md", "RULES.md", "TEST-STRATEGY.md"] + [f"RFCs/{p.name}" for p in rfc_files(root)]:
             # FEATURES.md has its own check. Reviews and change requests are history and may name what is gone.
             used = set(re.findall(rf"\b{REQUIREMENT}\b", read(root / name))) if (root / name).exists() else set()
-            for rid in sorted(used - defined, key=natural):
+            areas = {i.rsplit("-", 1)[0] for i in defined} | {"FR", "NFR", "REQ", "US"}  # "US-EAST-1" is a place
+            for rid in sorted((i for i in used - defined if i.rsplit("-", 1)[0] in areas), key=natural):
                 fail(f"{name}: cites {rid}, which PRD.md does not define")
     # "### EXP-4: ..." is somebody's requirement. Not following it is fine; passing without a word is not.
     others = {i for i in id_definitions(text, RULE)[0] if not re.fullmatch(rf"{PRD_ID}|(?:Q|OQ|P)-\d+", i)}
@@ -348,10 +349,13 @@ def field(text, *names):
                 is_list = not value[0].strip() and re.match(r"^\s*[-*+]\s", more)
                 if not more.strip() and len(value) == 1 and not value[0].strip():
                     continue  # a blank line between the label and its list
-                if not (is_list or re.match(rf"^\s*[*`\[(]*(?:{NODE})\b", more)):
+                own_line = re.match(r"^(?:\s*[-*+]\s|#|\s*\||\s*[*_]*[^\W\d][\w ]{0,30}[*_]*:)", more)
+                if not is_list and (not more.strip() or own_line or more.startswith(FENCED)):
                     break
                 value.append(more)
-            return " ".join(value).strip()
+            # "FR-1, 2 and 3" on such a line means three requirements.
+            return re.sub(rf"\b((?:[A-Z][A-Z0-9]*-)+)(\d+)((?:\s*(?:,|/|&|and\b|,\s*and\b)\s*\d+\b(?![.-]\w))+)",
+                          lambda m: f"{m.group(1)}{m.group(2)} " + " ".join(m.group(1) + n for n in re.findall(r"\d+", m.group(3))), " ".join(value).strip())
     return None
 
 
@@ -374,7 +378,7 @@ def check_rfcs(root, features, rule_ids):
         rules_line = field(text, "Rules")
         if feat_line is None and (root / "FEATURES.md").exists():
             fail(f"{path.name}: no '**Features**:' line, so its coverage cannot be traced")
-        if dep_line is None and any_deps:
+        if dep_line is None and any_deps and (root / "FEATURES.md").exists():
             fail(f"{path.name}: no '**Depends on**:' line, so its predecessors are undeclared")
         rfcs[num] = {
             "file": path.name,
@@ -458,8 +462,12 @@ def check_index(root, rfcs):
     in_tables = {n for _, rows, _ in tables(text) for row in rows for n in re.findall(r"RFC-(\d+)", row[0] if row else "")}
     for num in sorted(set(rfcs) - listed):
         fail(f"RFCS.md does not list RFC-{num}")
+    statuses = rfc_statuses(text)
     for num in sorted((in_tables or listed) - set(rfcs)):
-        fail(f"RFCS.md lists RFC-{num}, which has no file in RFCs/")
+        if statuses.get(num, "").startswith(DROPPED):
+            continue  # dropped, and its file with it
+        planned = statuses.get(num, "").startswith(UNBUILT) and not (root / "FEATURES.md").exists()
+        (warn if planned else fail)(f"RFCS.md lists RFC-{num}, which has no file in RFCs/")
     # Status column: Implemented / Reviewed must be backed by a review record.
     unreviewed, unread, blockers = [], [], open_blockers(text)
     conflicts = open_high_conflicts(text, unread)
@@ -479,7 +487,7 @@ def check_index(root, rfcs):
         blocked = num in blockers
         if status.startswith("reviewed") and blocked:
             fail(f"RFCS.md marks RFC-{num} as Reviewed while a (blocking) follow-up against it is still open")
-        if "review" in status and not review.parent.is_dir():
+        if ("review" in status or "changes requested" in status) and not review.parent.is_dir():
             unreviewed.append(f"RFC-{num}")  # reviewed somewhere else, or not with these prompts
         elif ("review" in status or "changes requested" in status and not blocked) and not review.exists():
             fail(f"RFCS.md marks RFC-{num} as {cell}, but {review.relative_to(root).as_posix()} does not exist")
@@ -510,7 +518,7 @@ REST = "rest"  # stands for what else its criteria section says, between or belo
 PRD_ID = REQUIREMENT + r"|[GD]-?\d+"  # goals and decisions are optional, so only links use them
 BUILT = ("implemented", "reviewed", "done", "shipped", "released", "complete", "merged")
 DROPPED = ("deferred", "removed", "rejected", "superseded", "withdrawn", "cancelled", "canceled")
-UNBUILT = ("not started", "draft", "proposed", "planned", "todo", "to do", "backlog") + DROPPED
+UNBUILT = ("not started", "draft", "proposed", "planned", "todo", "to do", "to-do", "backlog", "open", "ready") + DROPPED
 UNFINISHED = ("in progress", "changes requested", "spec changed")
 SKIP_DIRS = {"node_modules", "vendor", "dist", "build", "target", "coverage", "venv", "__pycache__"}
 
@@ -557,14 +565,16 @@ def id_texts(text, pattern):
     indentation or the next heading, a heading to the next heading of its level,
     a table definition to the end of its row."""
     lines = mask_fences(text).splitlines()
-    headings, others, bold = {}, {}, {}
+    headings, others, bold, tracked = {}, {}, {}, {}
     columns = []
     for i, line in enumerate(lines):
         if line.strip().startswith("|"):
             columns = columns or [c.lower() for c in split_row(line)]
             m = re.match(rf"^\s*\|\s*\**({pattern})\**\s*\|", line)
             if m:
-                others.setdefault(m.group(1), []).append(lasting_cells(columns, split_row(line)))
+                cells = lasting_cells(columns, split_row(line))
+                # A row that only tracks an ID ("| FR-4 | RFC-004 | tested |") is no wording of it.
+                (others if "|" in cells else tracked).setdefault(m.group(1), []).append(cells)
             continue
         columns = []
         found = definition(line, pattern)
@@ -588,17 +598,25 @@ def id_texts(text, pattern):
                 if depth <= indent and (starts_item or after_gap or definition(nxt, pattern)):
                     break
             end += 1
-        {"heading": headings, "item": others, "bold": bold}[kind].setdefault(node, []).append("\n".join(lines[i:end]))
+        {"heading": headings, "item": others, "bold": bold}[kind].setdefault(node, []).append((i, end))
+    # FR-2.1 below FR-2 has its own wording; whoever cites one of them is linked to the other as well.
+    children = {node: [span for places in (headings, others, bold) for n, spans in places.items() if n.startswith(node + ".") for span in spans if isinstance(span, tuple)]
+                for node in {**headings, **others, **bold}}
+    for places in (headings, others, bold):
+        for node, spans in places.items():
+            places[node] = [span if isinstance(span, str) else
+                            "\n".join(lines[j] for j in range(*span) if not any(a <= j < b for a, b in children[node])) for span in spans]
     # An ID can stand in a heading, a summary table and a list, and which of them holds
     # the requirement cannot be told, so all count. A paragraph that opens with the ID is
     # the exception: next to a heading for it, "**FR-1**: legal wants this" is a remark.
-    return {n: "\n".join(headings.get(n, []) + others.get(n, []) + (bold.get(n, []) if n not in headings else []))
-            for n in {**headings, **others, **bold}}
+    texts = {n: "\n".join(headings.get(n, []) + others.get(n, []) + (bold.get(n, []) if n not in headings else []))
+             for n in {**headings, **others, **bold}}
+    return {**{n: "\n".join(rows) for n, rows in tracked.items()}, **texts}
 
 
 # Columns that change as work proceeds and say nothing about what to build.
 PROGRESS_COLUMNS = {"status", "state", "owner", "assignee", "estimate", "effort", "points", "complexity", "sprint", "milestone", "release",
-                    "due", "date", "progress", "notes", "comments", "issue", "ticket", "jira", "link", "pr"}
+                    "due", "date", "progress", "issue", "ticket", "jira", "link", "pr", "file", "files", "rfc", "rfcs", "tested", "verified", "covered by"}
 
 
 def lasting_cells(names, row):
@@ -654,7 +672,14 @@ def rfc_criteria(text, repeated=None):
             wording = criteria[number] + "\n" + wording
         criteria[number] = wording
 
+    columns = []
     for i, line in enumerate(section):
+        if line.strip().startswith("|"):
+            columns = columns or [c.lower() for c in split_row(line)]
+            number = split_row(line)[0]
+            line = f"| {number} | {lasting_cells([''] + columns[1:], [''] + split_row(line)[1:])} |" if not is_separator(line) else line
+        else:
+            columns = []
         if line.startswith(FENCED):
             if current:
                 criteria[current] += "\n" + line
@@ -674,9 +699,11 @@ def rfc_criteria(text, repeated=None):
             add(current, item.groups()[-1])
         elif line.startswith("#") or (indent <= (base or 0) and (gap or line.startswith("**"))):
             current = None  # a sub-heading or paragraph between criteria belongs to none of them
-            rest += [line] if not line.startswith("#") else []
+            rest.append(line)
         elif current:
             criteria[current] += "\n" + line
+        elif line.startswith("#"):
+            rest.append(line)
         elif not is_separator(line) and not (line.strip().startswith("|") and is_separator((section + [""])[i + 1])):
             rest.append(line)
         gap = False
@@ -715,7 +742,7 @@ def requirements_section(text):
     return m.group(2) if m else ""
 
 
-def check_followed(root, links):
+def check_followed(root, links, requirements):
     """An RFC written a little differently must not look like one that is up to date:
     whatever this script cannot follow in a built RFC is a failure, not a pass."""
     index = root / "RFCS.md"
@@ -743,6 +770,11 @@ def check_followed(root, links):
         if not says_none and not any(not up.startswith("RFC-") for up in links.get(f"RFC-{num}", {})):
             say(f"{path.name}: cites no requirement, feature or rule that is defined, so a change to one cannot reach it"
                 " -- add a line such as '**Requirements**: FR-1, FR-2', or '**Requirements**: none'")
+        head = " ".join(re.split(r"^##\s", mask_fences(text), flags=re.M)[0].split("\n"))
+        loose = {i for i in cited_ids(REQUIREMENT, head) if i in requirements and i not in links.get(f"RFC-{num}", {})}
+        if loose:
+            warn(f"{path.name}: names {', '.join(sorted(loose, key=natural))} above its first section, but not on a line this check reads, so a change to it goes unnoticed"
+                 " -- put what the RFC builds on a line such as '**Requirements**: FR-1, FR-2'")
     if unnumbered:
         warn(f"the acceptance criteria of {', '.join(unnumbered)} have no numbers, so they are followed as one block and no test can name one (expected: '1. ...')")
 
@@ -822,7 +854,9 @@ def build_links(root):
     links, specs = {}, {}
 
     def link(consumer, ids, source):
-        found = {i: fingerprint(source[i], keep=source is not specs) for i in ids if i in source}
+        ids = set(ids)
+        family = {i for i in source if source is prd and "-" in i and any(i.startswith(c + ".") or c.startswith(i + ".") for c in ids)}
+        found = {i: fingerprint(source[i], keep=source is not specs) for i in sorted(ids | family, key=natural) if i in source}
         if found:
             links.setdefault(consumer, {}).update(found)
 
@@ -841,7 +875,7 @@ def build_links(root):
         # The header lines are often shorter than what the criteria rely on, so an ID
         # cited in a criterion counts too. Prose elsewhere may only mention an ID.
         body = "\n".join(criteria[num].values())
-        implements = " ".join(re.findall(r"^\W*(?:implements|satisfies|covers)\s.*$", text, re.M | re.I))
+        implements = " ".join(re.findall(r"^\W*(?:this rfc )?(?:implements|satisfies|covers)\s.*(?:\n(?![ \t]*$|#|\|).+)*", text, re.M | re.I))
         link(name, cited_ids(r"F\d+", f"{field(text, 'Features')} {body}"), features)
         link(name, cited_ids(RULE, f"{field(text, 'Rules')} {body}"), rules)
         link(name, cited_ids(PRD_ID, f"{field(text, 'Requirements?', 'Implements', 'Satisfies')} {requirements_section(text)} {implements} {body}"), prd)
@@ -1394,7 +1428,7 @@ def main():
     check_index(root, rfcs)
     check_test_plan(root, criteria)
     check_links(root, links, criteria, finished, "--since" in options)
-    check_followed(root, links)
+    check_followed(root, links, prd_ids)
     if "--since" in options:
         check_since(root, links, criteria, finished, options["--since"])
 

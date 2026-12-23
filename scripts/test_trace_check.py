@@ -941,6 +941,67 @@ class SpecDriftTest(unittest.TestCase):
                 edit(root, "PRD.md", "be printed", "be faxed")
                 self.assertIn("FAIL  FR-2 in PRD.md was reworded", run(root)[1])
 
+    def test_citations_wrapped_in_the_middle_or_shortened(self):
+        for line in ("**Requirements**:\n- FR-1: export, which is\n  the main thing\n- FR-2: printing", "Implements FR-1 and\nFR-2 from the PRD.",
+                     "**Requirements**: FR-1 for the export and\nalso FR-2", "**Requirements**: FR-1, 2 and 3", "**Requirements**: FR-1/2", "This RFC implements FR-1 and FR-2."):
+            with self.subTest(line):
+                root = project({**self.HAND, "RFCs/RFC-001-a.md": self.HAND["RFCs/RFC-001-a.md"].replace("**Requirements**: FR-1,\nFR-2", line)})
+                run(root, "--accept")
+                edit(root, "PRD.md", "be printed", "be faxed")
+                self.assertIn("FAIL  FR-2 in PRD.md was reworded", run(root)[1])
+
+    def test_a_label_nobody_reads_is_named(self):
+        rfc = self.HAND["RFCs/RFC-001-a.md"].replace("**Requirements**: FR-1,\nFR-2", "**PRD refs**: FR-1, FR-2").replace("One row per item", "One row per item (FR-1)")
+        out = run(project({**self.HAND, "RFCs/RFC-001-a.md": rfc}))[1]
+        self.assertIn("RFC-001-a.md: names FR-2 above its first section", out)
+        self.assertNotIn("above its first section", run(self.hand_written())[1])
+
+    def test_a_heading_between_criteria_counts(self):
+        root = self.hand_written()
+        edit(root, "RFCs/RFC-001-a.md", "### Edge cases", "### Edge cases, admins only")
+        self.assertIn("--accept CODE-001:rest", run(root)[1])
+
+    def test_a_requirement_and_its_parts(self):
+        """FR-2.1 rests on what FR-2 says, and not on FR-2.2."""
+        lists = "- **FR-2**: Every file is checked before loading.\n  - **FR-2.1**: Size at most 10 MB.\n  - **FR-2.2**: Type is CSV.\n"
+        heads = "### FR-2: Checks\n\nEvery file is checked before loading.\n\n#### FR-2.1: Size\n\nSize at most 10 MB.\n\n#### FR-2.2: Type\n\nType is CSV.\n"
+        for prd in (lists, heads):
+            for cited, old, new, node in (("FR-2.1", "before", "after", "FR-2"), ("FR-2.1", "10 MB", "50 MB", "FR-2.1"), ("FR-2.1", "is CSV", "is XLSX", None), ("FR-2", "is CSV", "is XLSX", "FR-2.2")):
+                with self.subTest(prd=prd[:9], cited=cited, new=new):
+                    root = project({**self.HAND, "PRD.md": prd, "RFCs/RFC-001-a.md": self.HAND["RFCs/RFC-001-a.md"].replace("FR-1,\nFR-2", cited)})
+                    run(root, "--accept")
+                    self.assertEqual(run(root)[0], 0, run(root)[1])
+                    edit(root, "PRD.md", old, new)
+                    code, out = run(root)
+                    self.assertEqual(code, 1 if node else 0, out)
+                    if node:
+                        self.assertIn(f"FAIL  {node} in PRD.md was reworded", out)
+                        self.assertIn("1 failure(s)", out)
+
+    def test_columns_that_track_work_and_columns_that_do_not(self):
+        prd = ("# P\n\n| ID | Requirement | Notes | Release |\n|---|---|---|---|\n| FR-1 | Export | At least 12 rows | 1.0 |\n| FR-2 | Print | - | 1.0 |\n\n"
+               "## Trace\n\n| ID | RFC | Tested |\n|---|---|---|\n| FR-1 | RFC-001 | no |\n")
+        rfc = "# R\n**Requirements**: FR-1, FR-2\n\n## Acceptance criteria\n\n| # | Criterion | Status |\n|---|---|---|\n| 1 | One row | open |\n| 2 | Totals | open |\n"
+        for name, old, new, code in (("PRD.md", "12 rows", "8 rows", 1), ("PRD.md", "12 rows | 1.0", "12 rows | 2.0", 0), ("PRD.md", "| no |", "| yes |", 0),
+                                     ("RFCs/RFC-001-a.md", "One row | open", "One row | done", 0), ("RFCs/RFC-001-a.md", "One row", "Two rows", 1)):
+            with self.subTest(new):
+                root = project({**self.HAND, "PRD.md": prd, "RFCs/RFC-001-a.md": rfc})
+                run(root, "--accept")
+                self.assertEqual(run(root)[0], 0, run(root)[1])
+                edit(root, name, old, new)
+                self.assertEqual(run(root)[0], code, run(root)[1])
+
+    def test_what_a_hand_written_index_may_say(self):
+        """A planned or withdrawn RFC without a file, one RFC with predecessors and one without, a place called US-EAST-1."""
+        root = project({**self.HAND, "PRD.md": self.HAND["PRD.md"] + "\nHosted in US-EAST-1.\n",
+                        "RFCS.md": self.HAND["RFCS.md"].replace("Implemented", "Changes requested") + "| RFC-002 | Not started |\n| RFC-003 | Withdrawn |\n| RFC-004 | Not started |\n",
+                        "RFCs/RFC-002-b.md": "# RFC-002\n**Requirements**: FR-2\n**Depends on**: RFC-001\n\n## Acceptance criteria\n\n1. x\n"})
+        run(root, "--accept")
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARN  RFCS.md lists RFC-004, which has no file", out)
+        self.assertNotIn("RFC-003", out)
+
     def test_a_roadmap_in_the_index_does_not_switch_the_check_off(self):
         index = self.HAND["RFCS.md"]
         roadmap = "| Phase | RFC | Status |\n|---|---|---|\n| 2 | RFC-001 follow-up | Planned |\n\n"

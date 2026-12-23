@@ -4,7 +4,7 @@
 
 # AI PRD Workflow
 
-**A lockfile for your spec. One Python script fails CI when a requirement is reworded after code was built on it.<br>Plus the prompts that write such a spec with your agent.**
+**A lockfile for your spec. One Python script fails CI when a requirement is reworded after something was built on it.<br>Plus the prompts that write such a spec with your agent.**
 
 [![CI](https://github.com/nurettincoban/ai-prd-workflow/actions/workflows/ci.yml/badge.svg)](https://github.com/nurettincoban/ai-prd-workflow/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -51,7 +51,7 @@ No spec yet? [Start with the prompts](#install-the-prompts); the check comes wit
 
 ## How the check works
 
-`trace-check.py --accept` writes `trace-lock.json`, which you commit. It holds the wording of every requirement, rule, feature and acceptance criterion that something else was written against. When one changes, everything written against the old wording fails until someone has reread it and accepted the new one, item by item. Formatting does not count as a change, nor do table columns that track work: status, owner, dates, links and [the like](CONTRIBUTING.md#what-the-check-ignores).
+`trace-check.py --accept` writes `trace-lock.json`, which you commit. It holds the wording of every requirement, rule, feature and acceptance criterion that something else was written against. When one changes, everything written against the old wording fails until someone has reread it and accepted the new one, item by item. Formatting does not count as a change, nor do table columns whose name says that they track work, such as Status, Owner, Release or Tested ([the full list](CONTRIBUTING.md#what-the-check-ignores)); a Notes column does count.
 
 - **It follows the change down to the tests.** Tag a test with the criterion it proves (`RFC-003#7`), and a reworded criterion names the test files to revisit. (The todo-cli example predates these tags, so the run above stops at the test plan.)
 - **Ask before you edit.** `--impact FR-3` lists everything that rests on a requirement.
@@ -118,7 +118,7 @@ What each tool's own documentation said in December 2026:
 | | Checks the documents against each other | Notices a requirement reworded after the code was built | Runs in CI without a model |
 |---|---|---|---|
 | [Spec Kit](https://github.com/github/spec-kit) | yes: [`/speckit-analyze`](https://github.com/github/spec-kit/blob/main/templates/commands/analyze.md), an agent command | an agent command, [`/speckit-converge`](https://github.com/github/spec-kit/blob/main/templates/commands/converge.md), compares the code with the spec as it is now; "does **not** track changes" | not described |
-| [Kiro](https://kiro.dev/docs/specs/best-practices/) | you ask it to update the design, then sync the tasks | not automatic | not described |
+| [Kiro](https://kiro.dev/docs/specs/best-practices/) | no check: you ask it to update the design, then sync the tasks | not automatic | not described |
 | `git diff` with a CODEOWNERS rule on the spec | no | a person sees the edit; nothing names what was built on it, and nothing stays open after the merge | yes |
 | [Coherence](https://github.com/fireharp/coherence), [spec-drift](https://docs.rs/crate/spec-drift/0.2.0) | code against docs: links, symbols, commands, examples | not for a single requirement | yes |
 | [OpenFastTrace](https://github.com/itsallcode/openfasttrace/blob/main/doc/user_guide.md) | yes, by ID, down to tags in the source code | yes, once the author raises the revision number by hand | yes |
@@ -130,7 +130,7 @@ Spec Kit and Kiro are far more widely used, and Kiro is built into an editor. If
 ## Evidence and limits
 
 - **The check reads both example projects correctly.** In them, 521 lines have something else written against them. [`measure-drift.py`](scripts/measure-drift.py) rewords each in turn, and all 521 are flagged. Reformatting them flags none. CI repeats this on every push. It shows that the parser works on these documents, not how often real projects drift.
-- **It does not make an agent better at finding drift.** In [18 runs](evals/README.md#does-the-drift-check-help-an-agent), agents that were told to look found the changed requirements with or without it, and on one of the two projects, two of three runs with it found 7 of 8.
+- **It does not make an agent better at finding drift.** In [18 runs](evals/README.md#does-the-drift-check-help-an-agent), agents that were told to look found the changed requirements with or without it. On one of the two projects, two of three runs with it did worse, 7 of 8 against 8 of 8, because they trusted its silence.
 - **The review prompts do not beat a plain agent.** [Our eval run](evals/README.md#results) found no difference on reviewing a PRD or on keeping IDs, and a small one, 0.81 against 0.71 over three runs each, on finding contradictions across documents. That run used version 3.2.0; the case that covers the drift check [has not been run yet](evals/#running-it).
 - **[todo-cli](examples/todo-cli/)** is a ten-line idea taken to reviewed code and 91 tests by Claude Sonnet 5.5, with nobody answering its questions. 56 rules for a 504-line program is too much process, and it predates scaling to the project's size.
 - **[url-shortener](examples/url-shortener/)** is a spec that looked finished, the problems in it, and the plan the commands made from it: 12 RFCs, no code.
@@ -198,8 +198,8 @@ Run `/workflow-status` whenever you are unsure what comes next, and `/manage-cha
 | `/generate-rfcs` | Splits the work into small RFCs in dependency order, then checks each one for gaps with a fresh reader | `RFCs/`, `RFCS.md` | [view](prd-to-rfcs-prompt.md) |
 | `/test-strategy` | Plans the tests for each RFC before they are written | `TEST-STRATEGY.md` | [view](testing-strategy-prompt.md) |
 | `/implement-rfc <id>` | Plans, waits for your approval, writes the code, then runs the build and tests to prove each criterion | code, RFC status | [view](implementation-prompt-template.md) |
-| `/review-rfc <id>` | Reviews the code against the RFC, the rules, and the test plan, in a fresh context | `reviews/` | [view](code-review-prompt.md) |
-| `/manage-changes` | Checks a change against past decisions and rules, then updates every affected file together | `changes/` | [view](prd-change-management-prompt.md) |
+| `/review-rfc <id>` | Reviews the code against the RFC, the rules, and the test plan, in a fresh context | `reviews/`, RFC status | [view](code-review-prompt.md) |
+| `/manage-changes` | Checks a change against past decisions and rules, then updates every affected document together | `changes/`, the affected documents | [view](prd-change-management-prompt.md) |
 | `/workflow-status` | Reports what is done, what has drifted, and what to do next | — | [view](workflow-status-prompt.md) |
 
 `/implement-rfc` stops after its plan and waits for you, and `/review-rfc` will not review code written in the same conversation. When files disagree, `PRD.md` wins over `FEATURES.md`, which wins over `RULES.md`, then the RFCs. The commands say which file they followed, and flag the other for correction.
@@ -229,7 +229,7 @@ From a clone of this repository:
 - `install.sh` never overwrites a `SKILL.md` you have edited; `--force` replaces it after saving a backup. The bundled `scripts/` always follow the release, because an old `trace-check.py` cannot read a newer lock file.
 - `--ref <tag>` installs a specific [tagged release](https://github.com/nurettincoban/ai-prd-workflow/tags) (the check needs v3.3.0 or later); in the curl line, replace `main` with the same tag: `…/ai-prd-workflow/<tag>/install.sh | bash -s -- . --ref <tag>`.
 - Upgrading from v2? Add `--remove-legacy` to move the old command files into a backup folder.
-- Needs `bash`, and `python3` for the traceability check. The commands write `PRD.md`, `FEATURES.md`, `RULES.md`, `RFCS.md`, `RFCs/` and `reviews/` in the project root; commit them with your code. To uninstall, delete the skill folders `install.sh` created.
+- Needs `bash`, and `python3` for the traceability check. The commands write markdown files, the folders `RFCs/`, `reviews/`, `changes/` and `cold-reads/`, and `trace-lock.json` in the project root; commit them with your code. To uninstall, delete the skill folders `install.sh` created.
 - Prefer copy-paste? `./copy-prompt.sh --list` shows the prompts, and `./copy-prompt.sh <file>` copies one to your clipboard.
 
 ## Contributing
