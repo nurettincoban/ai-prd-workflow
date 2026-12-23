@@ -3,6 +3,8 @@ import contextlib
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -82,12 +84,20 @@ CLEAN = {
         **Features**: F1
         **Depends on**: none
         **Rules**: ARCH-1, SEC-1
+
+        ## Acceptance criteria
+
+        1. A valid URL returns 201
         """,
     "RFCs/RFC-002-Redirect.md": """
         # RFC-002: Redirect
         **Features**: F2
         **Depends on**: RFC-001
         **Rules**: SEC-1
+
+        ## Acceptance criteria
+
+        1. A known code redirects
         """,
     "RFCS.md": """
         | RFC | Title | Depends on | Status |
@@ -254,13 +264,44 @@ class TraceCheckTest(unittest.TestCase):
                         "RFCs/RFC-001-Export.md": rfc, "RFCS.md": "| RFC | Status |\n|---|---|\n| RFC-001 | Shipped |\n"})
         code, out = run(root)
         self.assertEqual(code, 0, out)
-        self.assertEqual(out.count("/verify-prd"), 2, out)  # both in one line
+        self.assertIn("INFO  no FEATURES.md or RULES.md, so only", out)
+        self.assertNotIn("/verify-prd", out)  # no advertising to someone who uses only the check
         run(root, "--accept")
         edit(root, "PRD.md", "can be exported", "cannot be exported")
         edit(root, "RFCs/RFC-001-Export.md", "a CSV", "an XLSX")
         out = run(root)[1]
         self.assertIn("FAIL  REQ-1 in PRD.md was reworded after RFC-001 was", out)
         self.assertIn("FAIL  RFC-001 is marked as built", out)
+
+    def test_a_built_rfc_it_cannot_follow_never_passes(self):
+        """Slightly different documents: either the edit is seen, or the check failed before it."""
+        rfc = "# RFC-001\n{0}\n\n## Acceptance criteria\n\n1. One row per line item\n"
+        index = "| RFC | Status |\n|---|---|\n| RFC-001 | Implemented |\n"
+        rfc_file = "RFCs/RFC-001-Export.md"
+        seen, refused = "seen", "refused"
+        cases = [
+            ("**Requirement**: FR-1", index, seen),
+            ("**Implements**: FR-1", index, seen),
+            ("**Requirements**: FR-0 to FR-2", index, seen),
+            ("## Requirements\n- FR-1", index, refused),
+            ("Builds FR-1", index, refused),
+            ("**Requirements**: FR-1", index.replace("Status", "State"), seen),
+            ("**Requirements**: FR-1", "| # | RFC | Status |\n|---|---|---|\n| 1 | RFC-001 | Implemented |\n", seen),
+            ("**Requirements**: FR-1", "- RFC-001: Implemented\n", refused),
+        ]
+        for header, rfcs, wanted in cases:
+            for name, old, new in (("PRD.md", "CSV", "XLSX"), (rfc_file, "One row", "Two rows")):
+                with self.subTest(f"{header!r} {rfcs!r} {name}"):
+                    root = project({"PRD.md": "# P\n- **FR-0**: a\n- **FR-1**: Export as CSV\n- **FR-2**: b\n", rfc_file: rfc.format(header), "RFCS.md": rfcs})
+                    code, out = run(root)
+                    self.assertEqual(code, 1 if wanted == refused else 0, out)
+                    if wanted == seen:
+                        run(root, "--accept")
+                        edit(root, name, old, new)
+                        self.assertEqual(run(root)[0], 1, run(root)[1])
+        for text in ("**Acceptance criteria**\n\n1. One row\n", "## Acceptance criteria\n\n- One row\n"):
+            root = project({"PRD.md": "# P\n- **FR-1**: x\n", rfc_file: "# RFC-001\n**Requirements**: FR-1\n\n" + text, "RFCS.md": index})
+            self.assertEqual(run(root)[0], 1)
 
     def test_ids_it_does_not_follow_are_named(self):
         code, out = run(project({"PRD.md": "# PRD\n### EXP-1: Export\nx\n### EXP-2: Import\ny\n"}))
@@ -733,6 +774,77 @@ class SpecDriftTest(unittest.TestCase):
         self.assertIn("there is no RFC-007", out)
         edit(root, "RULES.md", "- **SEC-1**: Validate all input (NFR-2)", "")
         self.assertIn("FAIL  SEC-1 is recorded in trace-lock.json but is gone", run(root)[1])
+
+    def test_a_second_definition_cannot_stand_in_for_the_first(self):
+        root = project({**CLEAN, "PRD.md": CLEAN["PRD.md"].replace("- **FR-1**: Create", "**FR-1**: Create")})
+        run(root, "--accept")
+        edit(root, "PRD.md", "**FR-1**: Create a short link", "**FR-1**: Create any link")
+        edit(root, "PRD.md", "## Product Type", "## Summary\n\n**FR-1**: Create a short link\n\n## Product Type")
+        self.assertIn("FAIL  FR-1 in PRD.md was reworded", run(root)[1])
+
+    def test_work_merged_unrecorded_cannot_be_reworded_in_silence(self):
+        root = built_project()
+        edit(root, "PRD.md", "- **NFR-2**", "- **FR-3**: Expire links after 30 days\n- **NFR-2**")
+        edit(root, "FEATURES.md", "| F3 | QR codes | Won't | -- |", "| F3 | Expiry | Won't | FR-3 |")
+        git(root, "init", "-q", "-b", "main")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "unrecorded")
+        self.assertEqual(run(root)[0], 0)
+        code, out = run(root, "--since", "main")
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL  not recorded in trace-lock.json yet: F3", out)
+        edit(root, "PRD.md", "after 30 days", "after 3 days")
+        run(root, "--accept")
+        out = run(root, "--since", "main")[1]
+        self.assertIn("NOTE  FR-3, accepted for F3", out)
+        self.assertIn("was: FR-3: Expire links after 30 days", out)
+
+    def test_two_edits_in_one_requirement_are_both_shown(self):
+        root = built_project()
+        filler = " ".join(f"Clause {n} stays." for n in range(60))
+        edit(root, "PRD.md", "Create a short link", f"Export as CSV. {filler} Only the owner may")
+        run(root, "--accept", "F1")
+        git(root, "init", "-q", "-b", "main")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "base")
+        edit(root, "PRD.md", "as CSV", "as a CSV")
+        edit(root, "PRD.md", "Only the owner may", "Anyone may")
+        self.assertIn("Anyone may", run(root)[1])
+        run(root, "--accept", "F1")
+        out = run(root, "--since", "main")[1]
+        self.assertIn("as a CSV", out)
+        self.assertIn("Anyone may", out)
+
+    def test_progress_and_empty_columns_are_not_changes_and_stars_are(self):
+        root = built_project()
+        text = (root / "FEATURES.md").read_text(encoding="utf-8")
+        rows = [line + (" Owner | Notes |" if "ID" in line else "---|---|" if "--|" in line else " ann | |") if line.startswith("|") else line for line in text.splitlines()]
+        (root / "FEATURES.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+        edit(root, "PRD.md", "Create a short link", "Create a `*.csv` link")
+        run(root, "--accept", "F1")
+        edit(root, "PRD.md", "`*.csv`", "`.csv`")
+        self.assertIn("now: FR-1: Create a .csv link", run(root)[1])
+
+    def test_the_restore_command_works_as_printed(self):
+        top = Path(tempfile.mkdtemp(dir=TEMP.name))
+        shutil.copytree(built_project(), top / "docs")
+        git(top, "init", "-q", "-b", "main")
+        git(top, "add", "-A")
+        git(top, "commit", "-qm", "base")
+        (top / "docs/trace-lock.json").unlink()
+        done = subprocess.run([sys.executable, str(SCRIPT), "docs", "--since", "main"], cwd=top, capture_output=True, text=True)
+        command = re.search(r"restore it \((git .*?)\)", done.stdout).group(1)
+        subprocess.run(command.split(), cwd=top, check=True, capture_output=True)
+        self.assertTrue((top / "docs/trace-lock.json").exists())
+
+    def test_accepting_what_is_gone_or_never_was(self):
+        root = built_project()
+        self.assertEqual(run(root, "--accept", "typo=>x")[0], 2)
+        for name in ("RFCs/RFC-001-Core.md", "TEST-STRATEGY.md"):
+            (root / name).unlink()
+        run(root, "--accept", "RFC-001")
+        self.assertNotRegex((root / "trace-lock.json").read_text(encoding="utf-8"), '"(CODE|TESTS)-001"')
 
     def test_since_on_a_branch_that_is_behind(self):
         root = committed()

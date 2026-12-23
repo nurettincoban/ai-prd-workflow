@@ -4,7 +4,7 @@ description: "Report which workflow artifacts exist, which RFCs are implemented 
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:6238023bc5d4cf97e0093261bca0a0ea81a408ac17770dbd0997999559d32882"
+  checksum: "sha256:2a996343d37346c3182d22ff6022322a78e4c0c94b0a7246158ee26818eb9cf1"
 ---
 
 You are guiding a project through an RFC-driven development workflow with these stages:
@@ -34,7 +34,7 @@ You are guiding a project through an RFC-driven development workflow with these 
 | Spec changed | `/manage-changes` | `/implement-rfc`, as a rework round |
 | Reviewed | `/review-rfc` | none, until a bug or a change reopens it |
 
-When the only thing in the way is an answer from the user -- an open High conflict, an assumption the code cannot do without -- the next step is that question, not a command: running `/implement-rfc` again would stop at the same place.
+When the only thing in the way is an answer from the user -- usually an open High conflict -- the next step is that question, not a command: running `/implement-rfc` again would stop at the same place.
 
 Every command runs in its own session and sees only the files, so an answer the user gives in chat has to be written back in the same turn, or the next command asks again and the next review blocks on it:
 

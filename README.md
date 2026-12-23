@@ -38,21 +38,21 @@ sed -i.bak 's/It is not an error to mark/It is an error to mark/' PRD.md
 python3 ../ai-prd-workflow/scripts/trace-check.py .             # see what the edit reached
 ```
 
-It reports a second problem that nobody planted: one criterion that the example's test plan missed.
+The output starts with a problem nobody planted, a criterion that the example's test plan missed, and shows the edit second.
 
 **What you get**
 
-- **One script and a GitHub Action.** [`trace-check.py`](scripts/trace-check.py) compares the planning documents with each other and with what they said when something was built on them. Standard library only, no tokens, the same answer every time.
+- **One script and a GitHub Action.** [`trace-check.py`](scripts/trace-check.py) checks that the planning documents agree with each other, and that none was reworded after something was built on it. Standard library only, no tokens, the same answer every time.
 - **Eleven plain-markdown prompts**, installed as skills for Claude Code, Codex, Copilot, Cursor, Gemini CLI, OpenCode and Devin. They take an idea, or a codebase you already have, to requirements (`PRD.md`), features, rules, small task specs (RFCs), code and a review, and give everything the permanent IDs that the script checks.
 
-**What it is not:** a smarter reviewer. In [our own runs](evals/README.md), a plain agent asked to review a spec, or to look for drift, did as well as one with these prompts. Use this for the written record, and so that the check happens when nobody thinks to ask.
+**What it is not:** a smarter reviewer. In [our own runs](evals/README.md), a plain agent asked to review a spec, or to look for drift, did as well as one with these prompts. The prompts are worth installing for one thing: they write documents with stable IDs, which the check needs. The check is worth it because it runs when nobody thinks to ask.
 
 ## How the check works
 
 `trace-check.py --accept` writes `trace-lock.json`, which you commit. It holds the sentence each document and each built task was written against. When a sentence changes, everything written against the old one fails until someone has reread it and accepted the new wording, one item at a time. Formatting, status changes and notes do not count as changes.
 
 - **It follows the change down to the tests.** Tag a test with the criterion it proves (`RFC-003#7`), and a reworded criterion names the test files to revisit.
-- **It answers the question before you edit.** `--impact FR-3` lists everything that rests on a requirement.
+- **Ask before you edit.** `--impact FR-3` lists everything that rests on a requirement.
 - **It checks the ordinary things too.** Citations of IDs that do not exist, Must-have features no RFC covers, RFCs that depend on later ones, criteria without a planned test, an RFC marked Reviewed whose last review failed.
 
 **What it cannot see.** It compares wording, not meaning: you or your agent decide whether a change matters. It does not read your code either. It takes "built" from the Status in `RFCS.md`, and knows a test only by its tag. The idea comes from requirements tools for safety-critical software, such as [Doorstop](https://doorstop.readthedocs.io/), which call it a *suspect link*.
@@ -78,7 +78,9 @@ You do not need the prompts. The least it can follow is three files: requirement
 | RFC-001 | Implemented |
 ```
 
-Copy [`trace-check.py`](scripts/trace-check.py) into the project, run it with `--accept` once, and commit `trace-lock.json`. From then on, changing CSV to XLSX fails until someone has reread RFC-001. Requirements can also be numbered `NFR-1`, `REQ-1` or `US-1`; it says so when it finds IDs it does not follow. If your documents look nothing like this, it is quicker to use another tool than to bend them.
+Copy [`trace-check.py`](scripts/trace-check.py) into the project, run it with `--accept` once, and commit `trace-lock.json`. From then on, changing CSV to XLSX fails until someone has reread RFC-001 and accepted it with `--accept RFC-001:FR-1`.
+
+What it needs, and says when it is missing: requirements numbered `FR-`, `NFR-`, `REQ-` or `US-`; criteria in a numbered list; and a Status, which counts as built unless it is Not started, In progress, Changes requested, Spec changed, Deferred or Removed. A built task that it cannot follow fails, because passing would look like an answer. If your documents look nothing like this, it is quicker to use another tool than to bend them.
 
 ### In CI
 
@@ -102,7 +104,9 @@ NOTE  FR-3, accepted for CLI-3, F8
         now: ... that id as done. It is an error to mark an already-done ...
 ```
 
-Without a committed `trace-lock.json` the check still finds broken references, but no rewording, and says so. If your documents are not in the repository root, set `path: docs` under `with:`, and `tests: tests` (from the repository root) so it finds the tags. When two branches conflict in the lock file, run `--accept` without IDs: it joins what both recorded and accepts nothing new.
+- **Commit `trace-lock.json` first.** Without it the check still finds broken references, but no rewording, and says so. Once it is there, a pull request that adds work without recording it fails too, as with any lock file.
+- **Documents in a subfolder?** Set `path: docs` under `with:`, and `tests: tests` (from the repository root) so it finds the tags.
+- **Two branches that both add work usually conflict in the lock file.** Merge as usual, then run `--accept` without IDs: it joins what both recorded and accepts nothing new.
 
 ## Install the prompts
 
@@ -187,16 +191,16 @@ What each tool's own documentation said in December 2026:
 | [Kiro](https://kiro.dev/docs/specs/best-practices/) | you ask it to update the design, then sync the tasks | not automatic | not described |
 | [Coherence](https://github.com/fireharp/coherence), [spec-drift](https://docs.rs/crate/spec-drift/0.2.0) | code against docs: links, symbols, commands, examples | not at the level of one sentence | yes |
 | [Doorstop](https://github.com/doorstop-dev/doorstop/blob/develop/docs/cli/validation.md) | yes, by ID, for requirements kept one per file | yes, down to the requirement: the same idea, made for certified software | yes |
-| **This** | yes, by ID | **yes, down to the sentence, the code and its tests** | **yes** |
+| **This** | yes, by ID | **yes, per sentence; it names the built tasks and tagged tests to reread** | **yes** |
 
 Spec Kit and Kiro are far more widely used, and Kiro is built into an editor. If you want an agent that plans well and you never edit a spec after building, use those. If you write requirements for an audit, use Doorstop. This is for the case in between: a few markdown files that an agent builds from and that keep changing.
 
 ## Evidence and limits
 
-- **The check reads real documents correctly.** [`measure-drift.py`](scripts/measure-drift.py) rewords, one at a time, each of the 521 lines in the two example projects that something else relies on. All 521 are flagged, and running the same edits a formatter would make flags none. CI repeats this on every push. It shows that the parser works, not how often real projects drift.
+- **The check reads both example projects correctly.** Something else relies on 521 of their lines. [`measure-drift.py`](scripts/measure-drift.py) rewords each in turn, and all 521 are flagged. Reformatting them flags none. CI repeats this on every push. It shows that the parser works on these documents, not how often real projects drift.
 - **It does not make an agent better at finding drift.** In [18 runs](evals/README.md#does-the-drift-check-help-an-agent), agents that were told to look found the changed requirements with or without it, and on one of the two projects slightly fewer with it.
 - **The review prompts do not beat a plain agent.** [Our eval run](evals/README.md#results) found no difference on reviewing a PRD or on keeping IDs, and a small one, 0.81 against 0.71 over three runs each, on finding contradictions across documents. You can [run it yourself](evals/).
-- **[todo-cli](examples/todo-cli/)** is a ten-line idea taken to reviewed code and 91 passing tests by Claude Sonnet 5.5, with nobody answering its questions. It is honest about the result: 56 rules for a 504-line program is too much process, and it predates scaling to the project's size.
+- **[todo-cli](examples/todo-cli/)** is a ten-line idea taken to reviewed code and 91 passing tests by Claude Sonnet 5.5, with nobody answering its questions. 56 rules for a 504-line program is too much process, and it predates scaling to the project's size.
 - **[url-shortener](examples/url-shortener/)** is a spec that looked finished, the problems in it, and the plan the commands made from it: 12 RFCs, no code.
 - **[A field report](docs/field-report.md)** from a private library, which you cannot check.
 

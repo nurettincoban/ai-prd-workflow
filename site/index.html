@@ -127,6 +127,7 @@ h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; letter-spacing: -.025
   border-radius: 8px; padding: 14px 52px 14px 16px; margin: 0 0 12px;
   font-size: 14px; line-height: 1.6; overflow-x: auto; white-space: pre;
 }
+@media (max-width: 600px) { .code { padding: 44px 16px 14px; } .hero .code { white-space: pre-wrap; font-size: 12.5px; } }
 .code .c { color: #8f8a80; }
 .copy {
   position: absolute; top: 8px; right: 8px;
@@ -187,7 +188,7 @@ footer .langs a { margin-right: 10px; }
 
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="#">📋 AI PRD Workflow</a>
+    <a class="brand" href="#">AI PRD Workflow</a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#drift">Try it</a>
       <a href="#ci">CI</a>
@@ -265,10 +266,10 @@ jobs:
         <table class="tools">
           <thead><tr><th></th><th>Notices a requirement reworded after the code was built</th><th>Runs in CI without a model</th></tr></thead>
           <tbody>
-            <tr><td><a href="https://github.com/github/spec-kit">Spec Kit</a></td><td>an agent command, <code>/speckit-converge</code>, compares the code with the spec as it is now</td><td>not described</td></tr>
+            <tr><td><a href="https://github.com/github/spec-kit">Spec Kit</a></td><td>an agent command, <code>/speckit-converge</code>, compares the code with the spec as it is now; <code>/speckit-analyze</code> checks its documents against each other</td><td>not described</td></tr>
             <tr><td><a href="https://kiro.dev/docs/specs/best-practices/">Kiro</a></td><td>you ask it to update the design, then sync the tasks</td><td>not described</td></tr>
             <tr><td><a href="https://github.com/doorstop-dev/doorstop">Doorstop</a></td><td>yes, for requirements kept one per file: the same idea, made for certified software</td><td>yes</td></tr>
-            <tr><td><strong>This</strong></td><td><strong>yes, down to the sentence, the code and its tests</strong></td><td><strong>yes</strong></td></tr>
+            <tr><td><strong>This</strong></td><td><strong>yes, per sentence; it names the built tasks and tagged tests to reread</strong></td><td><strong>yes</strong></td></tr>
           </tbody>
         </table>
       </div>
@@ -280,7 +281,7 @@ jobs:
     <div class="wrap">
       <h2>Evidence, and its limits</h2>
       <div class="rules" style="margin-top:0">
-        <div class="rule"><h3>The check reads real documents correctly</h3><p>Rewording each of the 521 lines in two example projects that something else relies on is flagged 521 times, and formatting edits never. That shows the parser works, not how often real projects drift.</p></div>
+        <div class="rule"><h3>The check reads both examples correctly</h3><p>Rewording each of the 521 lines in two example projects that something else relies on is flagged 521 times, and formatting edits never. That shows the parser works on these documents, not how often real projects drift.</p></div>
         <div class="rule"><h3>It does not make an agent smarter</h3><p>In <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/evals/README.md#does-the-drift-check-help-an-agent">18 runs</a>, agents told to look for drift found it with or without the check. Its use is that nobody has to ask.</p></div>
         <div class="rule"><h3>Nor do the prompts</h3><p>Asked to review a PRD, <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/evals/README.md#results">a plain agent found the same ten problems</a>. What the prompts add is the written record the check needs.</p></div>
         <div class="rule"><h3>A run you can read</h3><p><a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/todo-cli">todo-cli</a>: a ten-line idea taken to reviewed code and 91 passing tests, including the reviews that sent it back.</p></div>

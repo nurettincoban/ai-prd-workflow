@@ -22,6 +22,9 @@ tc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tc)
 
 
+# How many lines the examples hold that something relies on, counted when the examples were
+# last changed. Without this, a parser that lost sight of a line would only lower the total.
+EXPECTED = {"url-shortener/after": 361, "todo-cli": 160}
 PLURAL = {"requirement": "requirements", "rule": "rules", "feature": "features", "criterion": "criteria"}
 
 
@@ -99,6 +102,9 @@ def main():
             print(f"  FALSE ALARM {message}")
             ok = False
         parts = ", ".join(f"{seen.get(k, 0)}/{total[k]} {PLURAL[k]}" for k in total)
+        if sum(total.values()) != EXPECTED[name]:
+            print(f"  {sum(total.values())} lines are relied on, expected {EXPECTED[name]}")
+            ok = False
         print(f"{name}: {sum(seen.values())} of {sum(total.values())} reworded lines flagged ({parts}); "
               f"{uncited} lines nothing relies on; {len(false_alarms)} false alarms on formatting edits")
         shutil.rmtree(work.parent)

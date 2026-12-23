@@ -1,12 +1,12 @@
 # Evals
 
-A [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite that measures what the workflow adds over a plain agent. Every case runs twice: with this plugin loaded, and without it. The difference (Δ) is what the workflow contributed.
+A [`claude plugin eval`](https://code.claude.com/docs/en/plugin-evals) suite that measures what the workflow adds over a plain agent. Every case runs twice: with this plugin loaded, and without it. The difference (Δ) is what the workflow contributed. So far that is almost nothing on single steps; see [Results](#results).
 
 | Case | Fixture | What a grader checks |
 |---|---|---|
 | `verify-prd-finds-planted-problems` | The v2.0 url-shortener `PRD.md` | The review names one of ten problems found by hand, such as the 10,000 vs 10M scale contradiction or HTTP 301 caching breaking click analytics |
 | `workflow-status-finds-planted-gaps` | All v2.0 url-shortener artifacts | The status report names one of the cross-document gaps, such as F7 having no RFC or no RFC building the UI |
-| `workflow-status-finds-reworded-specs` | The finished todo-cli example, then three commits that each reword a requirement, a rule or a criterion | The answer names what was built on the old wording, such as RFC-003 after FR-3 changed |
+| `workflow-status-finds-reworded-specs` (not run yet) | The finished todo-cli example, then three commits that each reword a requirement, a rule or a criterion | The answer names what was built on the old wording, such as RFC-003 after FR-3 changed |
 | `extract-features-keeps-ids` | v2.0 `PRD.md` + `FEATURES.md` + RFCs, with two requirements added to the earliest category | Existing feature IDs keep their meaning and the new features take F19 and F20 — the RFCs cite features by number |
 
 The fixtures come from [`examples/url-shortener/before/`](../examples/url-shortener/before/), and the problems they contain are listed in [`examples/url-shortener/README.md`](../examples/url-shortener/README.md).

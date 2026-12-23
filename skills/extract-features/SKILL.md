@@ -4,7 +4,7 @@ description: "Turn PRD.md into FEATURES.md: permanent feature IDs, MoSCoW priori
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:ffb2e6f4c7dd0fe700b8f21e856817838e734156efdf79f1928cab1d2b9bbd72"
+  checksum: "sha256:a2305854f33e157c393b99ca9965b2d20ed1240ee47be9f8f76b6e04800b7d16"
 ---
 
 Write FEATURES.md: every feature the PRD (PRD.md, or the one provided in the conversation) asks for, with a priority and the requirements it comes from. `/generate-rfcs` plans the work from it.
@@ -21,16 +21,13 @@ Extract and organize the features by:
 
 1. FEATURE IDENTIFICATION AND CATEGORIZATION:
    - Extract all explicit and implicit features from the PRD
-   - Ensure each feature is discrete, specific, and implementable
    - Assign a unique identifier of exactly the form F1, F2, F3 -- `trace-check.py` reads that form
    - Group by logical category (e.g., User Authentication, Dashboard, Reporting)
-   - Distinguish core features from enhancements
 
 2. PRIORITIZATION:
    - Give each feature a MoSCoW priority. Must is what the first release cannot ship without, not everything the PRD mentions: a list where every feature is Must sets no priority. Consider dependencies between features
 
 3. FEATURE DETAILING:
-   - Clear, concise description for each feature
    - Acceptance criteria that say, in a sentence or two, what must be true for the feature to count as delivered, with the edge cases that change its scope. The RFC turns them into numbered, testable criteria, and those are the ones tested: spelling out every case here makes a second, vaguer copy that outranks the RFC
 
 4. IMPLEMENTATION COMPLEXITY:
@@ -46,6 +43,8 @@ End FEATURES.md with a summary of feature counts by priority and category. An ov
 
 If FEATURES.md has a Status column (written by `/document-existing`), keep it, give new rows the Status `Planned`, and keep every `Implemented` feature as it is unless the PRD says that behavior changes.
 
+End your reply with the next step: `/generate-rules`, or `/generate-rfcs` if RULES.md exists.
+
 Feature IDs are permanent. If FEATURES.md already exists, preserve every existing ID and its meaning; new features take the next unused number, and removed features are marked [REMOVED] rather than deleted or recycled. Never renumber -- the RFCs cite these IDs by number.
 
 ## SELF-CHECK BEFORE FINISHING
@@ -54,5 +53,5 @@ Feature IDs are permanent. If FEATURES.md already exists, preserve every existin
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others to the user with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

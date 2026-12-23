@@ -1,13 +1,6 @@
 # Contributing
 
-Thanks for your interest in improving ai-prd-workflow! Here's how to contribute.
-
-## How to Contribute
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b my-new-prompt`)
-3. Make your changes
-4. Submit a Pull Request with a clear description of what you changed and why
+Send a pull request that says what you changed and why. Edit the prompt files at the root, never `skills/`: [Source of Truth](#source-of-truth--generated-files) says how one becomes the other, and which checks to run.
 
 ## Submitting New Prompts
 
@@ -15,7 +8,7 @@ New prompt files should follow these conventions:
 
 - **Naming**: `<descriptive-name>-prompt.md` (e.g., `api-design-prompt.md`)
 - **Structure**: Every prompt should include:
-  - A clear role statement (who the AI should act as)
+  - One sentence that says what the command produces; a role ("you are an expert ...") adds nothing
   - Input description (what documents/context the AI needs)
   - Numbered steps or sections for the task
   - An output format section (what the deliverable looks like)
@@ -38,7 +31,7 @@ After adding or editing a prompt:
 
 1. If it's a new prompt, add it to the `COMMANDS` mapping in `install.sh` (name, source file, a description that says when to use it, argument hint, options), to the `show_prompts` list in `copy-prompt.sh`, and to the contracts table below
 2. Run `./install.sh --build` to regenerate `skills/`
-3. Run `python3 scripts/check-prompts.py` and `bash scripts/test-install.sh`
+3. Run `python3 scripts/check-prompts.py`, `python3 -m unittest discover scripts` and `bash scripts/test-install.sh`
 4. Commit the regenerated files together with your prompt change — CI fails if `skills/` drifts from the source prompts
 
 `site/` is the landing page at https://nurettincoban.github.io/ai-prd-workflow/, hand-written and deployed by `.github/workflows/pages.yml` on every push to `main` that touches it. It restates the README in shorter form, so when the README's commands, install steps or evidence change, change `site/index.html` too. Its images are copied from `.github/` at deploy time; do not add copies to `site/`.
@@ -79,11 +72,11 @@ Every one of those has shipped as a real bug: a review record no command produce
 | `/verify-prd` | prd-comprehensive-verification-prompt.md | PRD.md, code, trace-lock.json | PRD.md, PRD-REVIEW.md, trace-lock.json |
 | `/extract-features` | prd-to-features-prompt.md | PRD.md, PRD-REVIEW.md, trace-lock.json | FEATURES.md, trace-lock.json |
 | `/generate-rules` | prd-to-rules-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, code, trace-lock.json | RULES.md, trace-lock.json |
-| `/generate-rfcs` | prd-to-rfcs-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, trace-lock.json | RFCs/, RFCS.md, cold-reads/, trace-lock.json |
-| `/test-strategy` | testing-strategy-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, code, trace-lock.json | TEST-STRATEGY.md, trace-lock.json |
+| `/generate-rfcs` | prd-to-rfcs-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, cold-reads/, trace-lock.json | RFCs/, RFCS.md, cold-reads/, trace-lock.json |
+| `/test-strategy` | testing-strategy-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, code, trace-lock.json | TEST-STRATEGY.md, RFCs/, RFCS.md, trace-lock.json |
 | `/implement-rfc` | implementation-prompt-template.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, cold-reads/, changes/, trace-lock.json | code, RFCs/, RFCS.md, PRD.md, FEATURES.md, RULES.md, trace-lock.json |
 | `/review-rfc` | code-review-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, code, trace-lock.json | reviews/, RFCS.md, FEATURES.md |
-| `/manage-changes` | prd-change-management-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, changes/, code, trace-lock.json | changes/, PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, trace-lock.json |
+| `/manage-changes` | prd-change-management-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, changes/, code, trace-lock.json | changes/, PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, trace-lock.json |
 | `/workflow-status` | workflow-status-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, changes/, code, trace-lock.json | — |
 <!-- contracts:end -->
 
@@ -111,12 +104,7 @@ The `README.*.md` files (Simplified Chinese, Turkish, Japanese, Korean, Spanish)
 
 ## Testing Prompts
 
-Before submitting, test your prompt with at least 2 different models, ideally from different vendors (e.g., a Claude model and a GPT or Gemini model):
-
-1. Run the prompt with a realistic input
-2. Verify the output covers all expected sections
-3. Check that the output is actionable and well-structured
-4. Include a brief summary of your test results in the PR description
+Run the prompt on a realistic input and say in the pull request what came out, good or bad, and on which model. A second vendor's model is welcome: every number in this repository so far comes from Claude models.
 
 ## Questions?
 

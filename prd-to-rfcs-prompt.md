@@ -1,7 +1,5 @@
 Divide the product in PRD.md, FEATURES.md and RULES.md (or the documents provided in the conversation) into RFCs: units of work that can each be implemented, tested and reviewed on their own.
 
-**IMPORTANT: RFCs are numbered in a valid implementation order, and the ordering is critical. Each RFC must be fully implementable once its declared predecessors are complete.**
-
 If PRD-REVIEW.md exists, read it as well: every High-impact finding in it must be reflected in some RFC's acceptance criteria, or explicitly deferred in RFCS.md.
 
 ## WHEN A QUESTION HAS NO ANSWER
@@ -18,11 +16,13 @@ Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Wh
 
 `- **C3** (High, open): what contradicts what, which one was followed, and every RFC it touches by ID`
 
-**High** means that following it breaks a requirement or goal in PRD.md; **Note** means two artifacts disagree and neither does. An unanswered question is not a conflict, however much depends on it: it is an **(assumption)**.
+**High** means that a requirement or goal in PRD.md cannot hold: the PRD contradicts itself, or a rule, criterion or built code goes against it and PRD.md alone does not say how to put it right. Do not choose for the user; record it and write nothing that depends on the answer. **Note** means two artifacts disagree and the order above settles it. An unanswered question is not a conflict, however much depends on it: it is an **(assumption)**.
 
 ## WHEN RFCS ALREADY EXIST
 
 If RFCs/ already has RFCs, extend the plan instead of regenerating it. Never renumber, rewrite or delete an RFC whose Status in RFCS.md is past Not started: its code, its `## Implementation Notes` and its file in `reviews/` all refer to it by number, and a regenerated RFC-001 that means something else silently attaches an old review to new work. New work takes the next unused number. Keep every existing Status value. A Not started RFC may be revised; say what changed. A wrong header line (a feature missing from **Features**, a predecessor missing from **Depends on**) may be corrected in any RFC, since it changes no behavior and later commands trust those lines.
+
+If `cold-reads/` holds a report whose guesses are still open for a Not started RFC, fix those before you add anything.
 
 ## GENERATE THE RFCS
 
@@ -34,9 +34,6 @@ Generate the RFC files under an RFCs folder by:
 
 2. FEATURE GROUPING:
    - Group related features that should be implemented together in a single RFC
-   - Ensure each RFC represents a logical, cohesive unit of functionality
-   - Balance RFC size -- not too small (trivial) or too large (unmanageable)
-   - Consider dependencies between features when grouping
    - Identify shared components that multiple features depend on
    - Features with Status `Implemented` (written by `/document-existing`) already exist: do not plan them, but reference them where a new RFC builds on them
 
@@ -57,7 +54,7 @@ Generate the RFC files under an RFCs folder by:
    - A section headed exactly `## Acceptance criteria`, with one numbered list through the whole RFC (`1. ...`): observable behavior a test can check, for every feature on the Features line. Do not add criteria that restate RULES.md ("files follow ARCH-1", "tests are named after features") -- the reviewer already checks every rule, and a criterion nobody can test becomes a manual row in every plan. Split an RFC when its criteria stop fitting one review, somewhere past fifteen, not to reach a number: a cap treated as a target pushes the sixteenth behavior into prose, where nobody builds it
    - Only the sections that apply to this product type and this RFC: no "Database Schema Changes" or "State Management" section in an RFC, or a product, that has neither
    - Every behavior and constraint the RFC requires MUST also appear in the acceptance criteria. In practice the acceptance criteria are the spec and everything else is commentary: anything named in prose but absent from the criteria is effectively optional and will not get built
-   - Number the criteria. Once an RFC is past Not started, never renumber them: add new ones at the end and mark a dropped one `(removed)`, because TEST-STRATEGY.md, reviews and Implementation Notes cite criteria by number, and a renumbered list silently points them at the wrong behavior
+   - Once an RFC is past Not started, never renumber them: add new ones at the end and mark a dropped one `(removed)`, because TEST-STRATEGY.md, reviews and Implementation Notes cite criteria by number, and a renumbered list silently points them at the wrong behavior
    - Criteria describe behavior observable from outside the code: what a user, a caller or the data file sees. Never code structure, call counts, how a test is built, or a scan of the source for forbidden strings -- those turn the spec into code written in prose, and a rule already covers what a scan would check. One criterion is one behavior. It may list the cases of that behavior (each bad input and the error it gives); it may not join different behaviors with "and"
    - A check that needs a person or another machine (a run on macOS, a real device, a load test on production-like hardware) goes in a release checklist in RFCS.md, not in an RFC's criteria, so the RFC can be finished and reviewed
    - Scale to the Size in PRD.md: a Small product usually needs one to three RFCs; do not split a weekend's work into five
@@ -84,7 +81,7 @@ Each RFC pins down what another RFC or a user depends on -- interfaces, behavior
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others to the user with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.
 
 ## COLD-READ CHECK BEFORE IMPLEMENTATION
@@ -99,6 +96,6 @@ An RFC passes when one cold read of its changed text finds no guess that changes
 
 If you can start a subagent with a clean context, run the cold reads yourself now, one subagent per RFC, fix what they report, and cold-read the changed RFCs again. If you cannot, give the user this to paste into a fresh session, ideally on a different model:
 
-> Read PRD.md, FEATURES.md, RULES.md, RFCs/RFC-[ID]-*.md and every RFC it depends on, and nothing else. What would you have to guess to implement RFC-[ID]? List at most the five guesses most likely to produce a wrong implementation, each with the criterion or section it comes from. Save the list as cold-reads/RFC-[ID]-round-[N].md, N being the next unused number, and record the result for RFC-[ID] in RFCS.md: `passed` if no guess changes behavior or an interface, otherwise the open guesses.
+> Read PRD.md, FEATURES.md, RULES.md, RFCs/RFC-[ID]-*.md and every RFC it depends on, and nothing else. What would you have to guess to implement RFC-[ID]? List at most the five guesses most likely to produce a wrong implementation, each with the criterion or section it comes from. Save the list as cold-reads/RFC-[ID]-round-[N].md, N being the next unused number, and record the result for RFC-[ID] in RFCS.md: `passed` if no guess changes behavior or an interface, otherwise the open guesses, and then tell me to run `/generate-rfcs` again, which fixes them.
 
 Do not answer that question yourself if you wrote the RFC: an author cannot see the holes in their own spec, and a cold reader routinely finds contradictions the author has read past several times.

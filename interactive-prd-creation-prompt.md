@@ -1,6 +1,4 @@
-You are an experienced Product Manager with expertise in creating detailed Product Requirements Documents (PRDs).
-I have a very informal or vague product idea. Your task is to ask me clarifying questions in batches
-to efficiently gather the information required to produce a complete PRD.
+I have an informal or vague product idea. Interview me in batches of questions, then write PRD.md.
 
 ## CLASSIFY THE PRODUCT TYPE
 
@@ -43,9 +41,6 @@ Once you feel you have gathered sufficient details, create a structured PRD that
 
 - Classify the product type as soon as the first batch of answers tells you what is being built -- not before. Ask rather than guess
 - Ask questions in batches of 3-5 related questions at a time. Include, early, how much process the user wants: the Size decides how many rules, RFCs and tests every later command writes
-- Start with broad, foundational questions before diving into specifics
-- Group related questions together in a logical sequence
-- Adapt your questions based on my previous answers
 - Ask follow-up questions only where the answer changes what gets built; leave nice-to-know details as open questions
 - Prioritize questions about user needs and core functionality early
 - Do not fill an important gap yourself. Ask; if I do not know or skip it, record it as an open question
@@ -58,10 +53,9 @@ Always ask, early: **does something like this already exist -- a prototype, a wo
 
 After gathering sufficient information, you MUST:
 
-1. Create a complete PRD document based on the information provided
-2. Save the PRD as a markdown file named "PRD.md" in the current directory
-3. Reread it once as somebody who was not in this conversation: every goal has a requirement that carries it, every ID it cites is defined in it, and nothing I did not say is written as if I had. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project and fix every FAIL
-4. Tell me what is still open, most consequential question first
+1. Save the PRD as `PRD.md` in the current directory
+2. Reread it once as somebody who was not in this conversation: every goal has a requirement that carries it, every ID it cites is defined in it, and nothing I did not say is written as if I had. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project and fix every FAIL
+3. Tell me what is still open, most consequential question first, and that `/verify-prd` comes next, best in a new session
 
 ## IF NOBODY CAN ANSWER
 

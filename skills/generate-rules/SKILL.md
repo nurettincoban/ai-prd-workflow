@@ -4,7 +4,7 @@ description: "Write RULES.md, the project standards the AI must follow, with reg
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:105f559324c1cfd2d9f7ec74ead523d14082f0504feea6ed7e5cd8599c85ad97"
+  checksum: "sha256:1947e236aa9aa02fb3003f4d3b9a717001b4d6fa4d506a34bbe14c48136a8ac9"
 ---
 
 Write RULES.md from PRD.md and FEATURES.md, or from the documents provided in the conversation. If PRD-REVIEW.md exists, read it as well: the decisions recorded there constrain the rules.
@@ -33,8 +33,6 @@ Generate the RULES.md by:
 2. TECHNICAL PREFERENCES:
    - Naming conventions for files, components, variables, etc.
    - Folder structure and architectural patterns -- only where the PRD or existing code already fixes them. Design that the RFCs have not done yet does not belong in rules: a rule written ahead of the design ends up in conflict with the RFC that does the design, and outranks it
-   - Standards for data handling, state management, and API interactions
-   - Performance optimization strategies
    - Security practices and requirements
 
 3. DEVELOPMENT STANDARDS:
@@ -59,7 +57,7 @@ Generate the RULES.md by:
 6. AGENT CONFIGURATION:
    - If the project uses an AI coding agent, recommend in your reply (do not write the files unless asked) wiring RULES.md into its config so the rules stay in context: reference it from CLAUDE.md (Claude Code), AGENTS.md (Codex and others), or .cursor/rules/ (Cursor)
 
-RULES.md holds the rules and nothing else. An overview of the project, if you give one, belongs in your reply: PRD.md already has one, and every later command reads this file in full.
+RULES.md holds the rules and nothing else. An overview of the project, if you give one, belongs in your reply: PRD.md already has one, and every later command reads this file in full. End the reply with the next step: `/generate-rfcs`.
 
 ## SELF-CHECK BEFORE FINISHING
 
@@ -67,5 +65,5 @@ RULES.md holds the rules and nothing else. An overview of the project, if you gi
 - Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL in the files this command writes. Report the others to the user with the command that owns the file: a fix made from here, without that command's rules, moves the contradiction instead of removing it. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept in the narrowest form it prints (`RFC-001:SEC-3`, not `RFC-001`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

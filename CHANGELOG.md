@@ -18,6 +18,8 @@ A lockfile for your spec. The first eval run showed that the review prompts find
 - `scripts/measure-drift.py`, run in CI: rewords every relied-on line of both examples, one at a time, and fails on any miss or false alarm
 - The check works on documents written without the prompts: PRD.md, RFCs/ and RFCS.md are enough, requirements may also be numbered `REQ-n` or `US-n`, and IDs it does not follow are named instead of ignored
 - One word replaced in many requirements is one failure and one `--accept 'old=>new'`. A merge conflict in the lock file is joined by `--accept`, which accepts nothing new while doing so
+- A built RFC that the check cannot follow, because it names no requirement, has no numbered criteria or no Status, fails instead of passing in silence. `FR-1 to FR-3` cites FR-2 too, and every definition of an ID counts, so a summary cannot hide an edit to the requirement
+- With `--since`, work that is not recorded in the lock file fails, as with any lock file
 - An RFC marked Reviewed fails while a **(blocking)** follow-up against it is open
 - An eval case, `workflow-status-finds-reworded-specs`, that measures drift with and without the workflow. Not run yet
 - `evals/README.md`: a comparison of 18 subagent runs. Agents with the script found no more changed requirements than agents without it, and on one fixture slightly fewer
@@ -31,6 +33,8 @@ A lockfile for your spec. The first eval run showed that the review prompts find
 - `/review-rfc`: a defect a user could hit is blocking even if no criterion names it; at most three follow-ups are filed per round; bugs planted to test the tests are undone and shown to be
 - `/manage-changes` files a bug against its RFC itself, never accepts a change when nobody can answer, never renumbers criteria, and leaves writing new RFCs to `/generate-rfcs`
 - `/manage-changes` records the current wording before its first edit when there is no lock yet, searches criteria and tests for the old behavior and not only for IDs, reproduces a bug before filing it, and rewords a changed criterion in place
+- A change to a feature that no RFC covers, as in a project that started from `/document-existing`, becomes a planned feature of its own. Before, nothing ever built it
+- `/review-rfc` records the commit of every round, so the next one knows what changed since; every command ends by naming the next
 - The other prompts lost lists that modern models follow anyway
 - `install.sh` refreshes the bundled scripts even when a skill is unchanged or edited
 - **High conflict** now means one thing: following it breaks a requirement or goal. An open question an RFC depends on is an assumption, which `/implement-rfc` asks about. Before, every guess an RFC used was a High conflict and blocked the whole plan: both end-to-end runs we made would have refused to implement their first RFC

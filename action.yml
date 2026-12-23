@@ -27,7 +27,9 @@ runs:
         # Compared with the base branch, a pull request cannot pass by deleting the
         # record, and what it accepted is listed for the reviewer.
         if [ -n "$BASE" ]; then
-          if git -C "$PROJECT" fetch --quiet --depth=1 origin "refs/heads/$BASE"; then
+          # A full clone keeps its history, which tells what this branch changed from what the base did meanwhile.
+          depth=(); [ "$(git -C "$PROJECT" rev-parse --is-shallow-repository)" = false ] || depth=(--depth=1)
+          if git -C "$PROJECT" fetch --quiet ${depth[@]+"${depth[@]}"} origin "refs/heads/$BASE"; then
             options+=(--since "$(git -C "$PROJECT" rev-parse FETCH_HEAD)")
           else
             echo "::warning::could not fetch $BASE, so a removed trace-lock.json would go unnoticed"
