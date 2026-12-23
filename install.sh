@@ -207,8 +207,20 @@ done <<< "$COMMANDS"
 
 ADDED=0; UPDATED=0; CURRENT=0; KEPT=0
 
+# An old trace-check.py cannot read a newer trace-lock.json, so scripts/ follows the
+# release even where SKILL.md did not change or was edited.
+install_scripts() {
+    local file
+    [ -d "$STAGE/$1/scripts" ] || return 0
+    mkdir -p "$2/scripts"
+    for file in "$STAGE/$1/scripts/"*; do
+        cmp -s "$file" "$2/scripts/${file##*/}" || cp "$file" "$2/scripts/"
+    done
+}
+
 install_skill() {
     local name="$1" dest="$2" out="$2/SKILL.md" recorded actual
+    install_scripts "$name" "$dest"
     if [ -f "$out" ]; then
         if [ "$(tr -d '\r' < "$out")" = "$(tr -d '\r' < "$STAGE/$name/SKILL.md")" ]; then
             CURRENT=$((CURRENT + 1))
@@ -234,10 +246,6 @@ install_skill() {
     fi
     mkdir -p "$dest"
     cp "$STAGE/$name/SKILL.md" "$out"
-    if [ -d "$STAGE/$name/scripts" ]; then
-        mkdir -p "$dest/scripts"
-        cp "$STAGE/$name/scripts/"* "$dest/scripts/"
-    fi
 }
 
 # v2.x installed plain command files under these names; skills with the same names replace them.

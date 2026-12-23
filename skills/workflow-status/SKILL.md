@@ -4,7 +4,7 @@ description: "Report which workflow artifacts exist, which RFCs are implemented 
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:e42308b56ee1455f9e9120d0e7500de09ff33078cbf0dcf0202e4d00dab9d797"
+  checksum: "sha256:502fae10e8a0e9700fcc95def71c906028254d7947213a60e8b23a009f583e8a"
 ---
 
 You are guiding a project through an RFC-driven development workflow with these stages:
@@ -22,6 +22,25 @@ You are guiding a project through an RFC-driven development workflow with these 
 | 8 | Review each implementation | `reviews/REVIEW-RFC-<id>.md` | `/review-rfc <id>` (code-review-prompt.md) |
 | 9 | Manage changes (whenever requirements move) | `changes/CHANGE-REQUEST-<nnn>.md` | `/manage-changes` (prd-change-management-prompt.md) |
 | 10 | Status check (anytime) | this report | `/workflow-status` (workflow-status-prompt.md) |
+
+## RFC STATUS AND OPEN ITEMS
+
+| Status in RFCS.md | Set by | Next command |
+|---|---|---|
+| Not started | `/generate-rfcs` | `/implement-rfc` |
+| In progress | `/implement-rfc`, when it starts writing code | `/implement-rfc`, to finish |
+| Implemented | `/implement-rfc`, when its verification passes | `/review-rfc`, in a new session |
+| Changes requested | `/review-rfc`, or anyone who files a blocking follow-up | `/implement-rfc`, as a rework round |
+| Spec changed | `/manage-changes` | `/implement-rfc`, as a rework round |
+| Reviewed | `/review-rfc` | none, until a bug or a change reopens it |
+
+Every command runs in its own session and sees only the files, so an answer the user gives in chat has to be written back in the same turn, or the next command asks again and the next review blocks on it:
+
+- **An assumption the user confirms** loses its **(assumption)** mark and moves from Open Questions to Decisions, in the file that holds it. If the answer is different, correct every file that used the guess; when code is already built on it, that is a requirement change for `/manage-changes`.
+- **An open conflict the user settles** changes in RFCS.md from `**C1** (High, open):` to `**C1** (High, resolved: user accepted, PRD D-9):`. Only the user can resolve a High one.
+- **A follow-up** in RFCS.md ends as `[CLOSED <date>]` when the code fixes it, or `[WONTFIX: reason]` when the user decides against it.
+
+## INSPECT THE PROJECT
 
 Stage 6 comes before stage 7 deliberately: a test plan written after the code is a coverage audit, not a plan.
 
@@ -46,9 +65,10 @@ Then report:
    ```
    RFC-001  Reviewed          implemented ✅   reviewed ✅
    RFC-002  Changes requested implemented ✅   reviewed ❌ (blocking issues open)
-   RFC-003  In progress       implemented ❌   reviewed ❌
+   RFC-003  Spec changed      implemented ❌ (criteria 2, 5 changed)   reviewed ❌
+   RFC-004  In progress       implemented ❌   reviewed ❌
    ```
 
    A single "reviews done" row hides which RFCs were actually reviewed. Report them individually.
 3. **Inconsistencies** — anything drifted, skipped, or contradictory, with file references
-4. **Next step** — the single recommended next action, with the exact command or prompt to run
+4. **Next step** — the single recommended next action, with the exact command or prompt to run. For an RFC, take it from the status table above. For a bug in finished code it is `/manage-changes`, which files it against the RFC

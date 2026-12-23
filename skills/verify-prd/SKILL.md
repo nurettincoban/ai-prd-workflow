@@ -4,7 +4,7 @@ description: "Review PRD.md for gaps, contradictions and unverifiable claims, wr
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:edc722720ae18470d6d1016a77157ec17e045e8bb93dc8b4b27fa1f5a2d19cb6"
+  checksum: "sha256:3986c65efa825069416976fe9b00b9c7d08ac9af3d45195d54748cab84a3cdf5"
 ---
 
 You are an expert product manager tasked with reviewing a Product Requirements Document (PRD). Your goal is to identify gaps, improve clarity, and ensure the PRD is implementation-ready.
@@ -43,27 +43,7 @@ Before the gap analysis:
 
 ## STEP 1: GAP ANALYSIS
 
-Identify critical missing elements in these areas, as far as the Product Type and Size call for them -- a weekend CLI has no market factors or team plan to find missing:
-
-1. PRODUCT FUNDAMENTALS
-   - Product vision and problem statement
-   - Target users and their needs
-   - Success metrics and scope boundaries
-
-2. TECHNICAL REQUIREMENTS
-   - Technology constraints and integrations
-   - Security, performance, and scalability needs
-   - Infrastructure requirements
-
-3. BUSINESS CONSIDERATIONS
-   - Timeline and budget constraints
-   - Regulatory requirements
-   - Market factors and business model
-
-4. IMPLEMENTATION FACTORS
-   - Dependencies and third-party requirements
-   - Team resources and skills needed
-   - Testing and deployment needs
+Find what is missing, contradictory or impossible in the PRD, as far as the Product Type and Size call for it: a weekend CLI has no market factors or team plan to find missing. Cover the product (who it is for, scope, success), the technology (constraints, integrations, security, performance), the business (time, money, regulation) and the delivery (dependencies, testing, deployment). Then read the requirements against each other, and each against the goals: two that cannot both hold are worth more than ten missing sections.
 
 ## STEP 1.5: ASK BEFORE YOU REWRITE
 
@@ -71,22 +51,7 @@ Some gaps only the user can close: budget, timeline, team, business model, which
 
 ## STEP 2: IMPROVEMENT RECOMMENDATIONS
 
-Provide specific recommendations in these areas:
-
-1. STRUCTURE & CLARITY
-   - Ensure all essential sections are included
-   - Clarify ambiguous requirements
-   - Format user stories properly
-
-2. COMPLETENESS & FEASIBILITY
-   - Fill gaps in user journeys
-   - Identify technical challenges
-   - Suggest alternatives for problematic requirements
-
-3. PRIORITIZATION & IMPLEMENTATION
-   - Apply MoSCoW prioritization
-   - Identify critical path requirements
-   - Suggest logical implementation sequence
+For each finding, say what to change: the requirement as it should read, the missing journey or edge case, or an alternative where a requirement cannot be met. Check that priorities mean something; if every requirement is Must, ask which could wait.
 
 ## DELIVERABLES
 
@@ -106,18 +71,17 @@ Provide specific recommendations in these areas:
    - Every goal in the PRD maps to at least one FR or NFR whose fulfilment achieves it, or is reworded until one does. A goal no requirement carries is invisible to `trace-check.py` and to every review: "never lose my tasks" narrowed to an NFR about crashes passed full coverage while two concurrent runs lost tasks
    - Change only what a finding calls for. Every change to scope or to a requirement cites the finding ID that motivated it in PRD-REVIEW.md; an improvement with no finding behind it is a new open question, not an edit
    - Save as "PRD.md" in the current directory (overwrite the original)
-   - If the project is not under version control, say so first and offer to save as "PRD.v2.md" instead -- overwriting a hand-written PRD with no way to recover it destroys the diff the user needs in order to review what you changed
+   - If the project is not under version control, copy the original to `PRD.original.md` before you overwrite it, and say so -- overwriting a hand-written PRD with no way to recover it destroys the diff the user needs in order to review what you changed
 
 4. PRD-REVIEW.md
    - Write deliverables 1 and 2 to "PRD-REVIEW.md" alongside the improved PRD: the gap list, the recommendations, and why each change was made
-   - Findings that live only in this conversation are gone the moment it ends. The next reader then sees a decision in PRD.md with no record of the contradiction that motivated it, and "simplifies" it away
    - Downstream commands should read this file. Every High-impact finding must stay traceable into FEATURES.md and the RFCs
 
 ## SELF-CHECK BEFORE FINISHING
 
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
-- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
+- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was reworded after ..." FAIL, reread the named items against the new wording, fix what no longer holds, and only then run the `--accept` it prints. The same goes for a test plan row (`TESTS-003:7`) whose criterion was reworded. Prefer `RFC-001:SEC-3`, which accepts one change, over `RFC-001`, which accepts every change under it. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

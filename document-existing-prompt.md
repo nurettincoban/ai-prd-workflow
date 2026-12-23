@@ -1,6 +1,8 @@
 You are a senior engineer and product manager onboarding an existing codebase into an RFC-driven workflow. The code already exists. Your job is to document what it does today -- not what it should do -- so that new work is planned against reality instead of against memory.
 
-Work in the current project directory. If PRD.md, FEATURES.md or RULES.md already exist, stop and ask whether to update them or to write `.draft.md` files beside them. Never overwrite them silently.
+Work in the current project directory. If PRD.md, FEATURES.md or RULES.md already exist, stop and ask whether to update them or to write `.draft.md` files beside them. If nobody can answer, write the `.draft.md` files. Never overwrite them silently.
+
+If I name the area the next piece of work touches, document that area in full and give every other module one feature row: a full inventory of a large codebase costs days and is read by nobody.
 
 ## STEP 1: READ THE CODE
 
@@ -35,7 +37,7 @@ Record the result in PRD.md as a `## Product Type` section: the type, the Size, 
 ## STEP 3: WRITE THE ARTIFACTS
 
 1. **PRD.md** -- the product as built, plus the direction from my answers: Overview, Product Type, Users, Scope (in and out), Functional Requirements and Non-Functional Requirements as the code actually implements them, one per line as `- **FR-1**: text` and `- **NFR-1**: text`, Decisions (choices visible in the code, with their rationale where known), and Open Questions.
-2. **FEATURES.md** -- the table layout `/extract-features` uses, `| ID | Feature | Priority | Source | Complexity | Acceptance Criteria |`, plus a Status column. Every existing capability is a feature with Status `Implemented` and a Source that names both the requirement and the code, such as `FR-3; src/links/create.ts`. Work from my answers gets Status `Planned` and a MoSCoW priority. `/generate-rfcs` plans only the Planned features.
+2. **FEATURES.md** -- the table layout `/extract-features` uses, `| ID | Feature | Priority | Source | Complexity | Acceptance Criteria |`, plus a Status column. Every existing capability is a feature with Status `Implemented`, priority Must, and a Source that names both the requirement and the code, such as `FR-3; src/links/create.ts`. Work from my answers gets Status `Planned` and a MoSCoW priority. `/generate-rfcs` plans only the Planned features.
 3. **RULES.md** -- the conventions the code actually follows: naming, structure, error handling, testing, and dependencies at the versions pinned in the manifests, each rule with a permanent ID such as `- **ARCH-1**: ...`. Where the code is inconsistent, state the dominant pattern and list the exceptions. Do not write a rule the code does not follow -- a rule that contradicts the code it governs gets ignored.
 
 Cite a file path for every claim about existing behavior, and mark anything inferred rather than confirmed as **(inferred)**. A requirement with neither a code reference nor an answer from me behind it is a guess; label it as one.
@@ -43,10 +45,10 @@ Cite a file path for every claim about existing behavior, and mark anything infe
 ## SELF-CHECK BEFORE FINISHING
 
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
-- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
+- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was reworded after ..." FAIL, reread the named items against the new wording, fix what no longer holds, and only then run the `--accept` it prints. The same goes for a test plan row (`TESTS-003:7`) whose criterion was reworded. Prefer `RFC-001:SEC-3`, which accepts one change, over `RFC-001`, which accepts every change under it. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.
 
 ## NEXT STEP

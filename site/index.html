@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI PRD Workflow — RFC-driven development for AI coding agents</title>
-<meta name="description" content="Idea or existing code → verified PRD → features → rules → sequenced RFCs → reviewed, tested code. Agent Skills for Claude Code, Codex, Copilot, Cursor, Gemini CLI, OpenCode and Devin.">
+<title>AI PRD Workflow: a lockfile for your spec</title>
+<meta name="description" content="Fails the pull request when a requirement changed after code was built on it. One script, a GitHub Action, and eleven prompts that take an idea to a spec, small tasks and reviewed code.">
 <link rel="canonical" href="https://nurettincoban.github.io/ai-prd-workflow/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI PRD Workflow">
-<meta property="og:description" content="RFC-driven development for AI coding agents. Idea or existing code → verified PRD → features → rules → sequenced RFCs → reviewed, tested code.">
+<meta property="og:description" content="Fails the pull request when a requirement changed after code was built on it. One script, a GitHub Action, and eleven prompts that take an idea to a spec, small tasks and reviewed code.">
 <meta property="og:url" content="https://nurettincoban.github.io/ai-prd-workflow/">
 <meta property="og:image" content="https://nurettincoban.github.io/ai-prd-workflow/social-preview.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -261,17 +261,19 @@ footer .langs a { margin-right: 10px; }
 
 <main>
   <div class="wrap hero">
-    <p class="eyebrow">RFC-driven development for AI coding agents</p>
-    <h1>Decide what to build before your agent builds it.</h1>
-    <p class="pipeline-line" aria-label="Idea or existing code, then verified PRD, features, rules, sequenced RFCs, and reviewed, tested code">
-      <span class="step">idea or existing code</span>→<span class="step">verified PRD</span>→<span class="step">features</span>→<span class="step">rules</span>→<span class="step">sequenced RFCs</span>→<span class="step">reviewed, tested code</span>
-    </p>
-    <p class="lede">AI coding agents write code well. They are worse at deciding what to build, remembering yesterday's decisions, and noticing when two documents disagree. Every step here writes a markdown file the next step reads, so decisions outlive the chat session — and a script checks the files still agree. No CLI to learn, no framework, no lock-in.</p>
+    <p class="eyebrow">For projects built with AI coding agents</p>
+    <h1>A lockfile for your spec.</h1>
+    <p class="lede">Your agent built the code from the requirements. Then someone changed one sentence in the requirements. Every link still resolves, the tests still pass, and the code now does the opposite of what the spec says. This makes that fail, in your agent and in CI.</p>
+    <pre class="code">FAIL  FR-3 in PRD.md was reworded after CLI-3 (rule), F8 (feature) were written against it
+        was: ... that id as done. It is not an error to mark an already-done ...
+        now: ... that id as done. It is an error to mark an already-done ...
+        built on those: RFC-003 with its test plan and code</pre>
     <div class="hero-ctas">
-      <a class="btn primary" href="#install">Get started</a>
+      <a class="btn primary" href="https://github.com/nurettincoban/ai-prd-workflow#readme">Try it in a minute</a>
+      <a class="btn" href="#install">Install the prompts</a>
       <a class="btn" href="https://github.com/nurettincoban/ai-prd-workflow">View on GitHub</a>
     </div>
-    <p class="since">RFC-driven since <strong>March 2025</strong>.</p>
+    <p class="since">Python standard library only. No model, no API key.</p>
 
     <div class="install" id="install">
       <div class="tabs" role="tablist" aria-label="Install for">
@@ -303,13 +305,9 @@ curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/
 
   <section id="drift">
     <div class="wrap">
-      <h2>The spec changed. Does your code know?</h2>
-      <p class="section-lede">Someone rewords one line of the PRD after the code is built. Every ID still resolves and the tests still pass, but the code now does the opposite of what the spec says. A script records what each document and each piece of code was written against, and fails when that wording changes.</p>
-      <pre class="code">FAIL  FR-3 was reworded after CLI-3, F8 were written against it -- reread, fix what no longer holds, then --accept CLI-3:FR-3 F8:FR-3
-        was: ... that id as done. It is not an error to mark an already-done ...
-        now: ... that id as done. It is an error to mark an already-done ...
-        built on those: CODE-003, RFC-003, TESTS-003</pre>
-      <p>It runs inside the commands and as a GitHub Action, needs only Python, and makes no model calls. <a href="https://github.com/nurettincoban/ai-prd-workflow#when-the-spec-changes-after-the-code-is-built">Try it on the finished example</a>.</p>
+      <h2>How the check works</h2>
+      <p class="section-lede"><code>trace-lock.json</code> holds the sentence each document and each built task was written against. When a sentence changes, everything written against the old one fails until someone has reread it and accepted the new wording.</p>
+      <p>As a GitHub Action it also fails a pull request that deletes the lock file, and lists what the pull request accepted, old wording beside new, for the reviewer. It sees that wording changed, not whether the change matters: you or your agent decide that. <a href="https://github.com/nurettincoban/ai-prd-workflow#how-the-check-works">More, and how to add it to CI</a>.</p>
     </div>
   </section>
 
@@ -408,8 +406,8 @@ curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/
 
   <section id="evidence">
     <div class="wrap">
-      <h2>Each step catches what the others cannot</h2>
-      <p class="section-lede">The numbers below you can check on the example in this repository. The cards are a field report from building a TypeScript library end to end with the workflow; that library is not public.</p>
+      <h2>Evidence, and its limits</h2>
+      <p class="section-lede">Rewording each of the 521 lines in two example projects that something else relies on is flagged 521 times, and formatting edits never. That shows the check reads real documents correctly. The prompts are a different matter: asked to review a spec, a plain agent found as much as one with these prompts. What they add is the written record the check needs.</p>
       <figure class="demo">
         <img src="demo-workflow-status.svg" width="860" alt="/workflow-status auditing the v2.0 example: the traceability check fails because F7 has no RFC and RFCS.md is missing, then reading the documents against each other finds 20 inconsistencies" loading="lazy">
         <figcaption>A real <code>/workflow-status</code> run on the v2.0 example, condensed. <a href="https://github.com/nurettincoban/ai-prd-workflow/blob/main/examples/url-shortener/workflow-status-on-before.md">Full report</a></figcaption>
@@ -422,16 +420,6 @@ curl -fsSL https://raw.githubusercontent.com/nurettincoban/ai-prd-workflow/main/
         <div class="stat"><div class="big">idea → code</div><p>A ten-line idea for a terminal to-do list, taken through every command to working code and tests, with the reviews that sent it back. <a href="https://github.com/nurettincoban/ai-prd-workflow/tree/main/examples/todo-cli">See the todo-cli run</a></p></div>
       </div>
 
-      <div class="catches">
-        <div class="catch"><code>/verify-prd</code><p>A function contradicting the PRD's own convention; an unspecified color space; a hidden rendering dependency.</p><p class="why">It compared the spec with the reference implementation.</p></div>
-        <div class="catch"><code>RFC edge cases</code><p>That the pinned TypeScript version would break the build; a clone-aliasing bug.</p><p class="why">It reasoned about code that did not exist yet.</p></div>
-        <div class="catch"><code>/review-rfc</code><p>A geometry leak on an error path; unvalidated <code>NaN</code> inputs.</p><p class="why">All 17 acceptance criteria had already passed.</p></div>
-        <div class="catch"><code>/test-strategy</code><p>Normals never checked for being finite, so degenerate geometry rendered black while every test passed.</p><p class="why">It asks which tests should exist, not which do.</p></div>
-        <div class="catch"><code>/workflow-status</code><p>Two required files never created, while their RFC was reported complete.</p><p class="why">It checked claims against the files on disk.</p></div>
-        <div class="catch"><code>Fresh-reader check</code><p>An RFC that contradicted itself; a criterion that could only pass by luck.</p><p class="why">The author had read past both, repeatedly.</p></div>
-      </div>
-
-      <p class="quote">Before any code existed, an RFC's edge-case section <strong>predicted that a build plugin would not support TypeScript 7 yet</strong>, and named the fallback version. That is exactly what happened. Type-checking passed throughout, so only running the build revealed it.</p>
     </div>
   </section>
 

@@ -40,12 +40,12 @@ jobs:
 
   trace-check:
     name: trace-check tests (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04  # the newest image that still offers Python 3.8
     strategy:
       matrix:
         # The scripts promise Python 3.8+; an older interpreter is the reliable
         # way to catch syntax that only newer versions accept.
-        python: ["3.10", "3.12"]
+        python: ["3.8", "3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

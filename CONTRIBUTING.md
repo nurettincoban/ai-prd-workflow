@@ -53,6 +53,7 @@ A few sections appear word for word in several prompts, because every prompt mus
 |---|---|
 | `shared/classify-product-type.md` | prompts that write the PRD and classify the product |
 | `shared/product-type.md` | prompts that read the classification from PRD.md |
+| `shared/rfc-status.md` | prompts that read or set an RFC's Status |
 | `shared/self-check.md` | prompts that generate an artifact |
 | `shared/when-artifacts-conflict.md` | prompts that read several artifacts |
 | `shared/when-a-question-has-no-answer.md` | prompts that generate an artifact and may have to decide without the user |
@@ -80,7 +81,7 @@ Every one of those has shipped as a real bug: a review record no command produce
 | `/generate-rules` | prd-to-rules-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, code, trace-lock.json | RULES.md, trace-lock.json |
 | `/generate-rfcs` | prd-to-rfcs-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, trace-lock.json | RFCs/, RFCS.md, cold-reads/, trace-lock.json |
 | `/test-strategy` | testing-strategy-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, code, trace-lock.json | TEST-STRATEGY.md, trace-lock.json |
-| `/implement-rfc` | implementation-prompt-template.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, cold-reads/, trace-lock.json | code, RFCs/, RFCS.md, trace-lock.json |
+| `/implement-rfc` | implementation-prompt-template.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, cold-reads/, trace-lock.json | code, RFCs/, RFCS.md, PRD.md, FEATURES.md, RULES.md, trace-lock.json |
 | `/review-rfc` | code-review-prompt.md | PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, code, trace-lock.json | reviews/, RFCS.md, FEATURES.md |
 | `/manage-changes` | prd-change-management-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, changes/, code, trace-lock.json | changes/, PRD.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, trace-lock.json |
 | `/workflow-status` | workflow-status-prompt.md | PRD.md, PRD-REVIEW.md, FEATURES.md, RULES.md, RFCs/, RFCS.md, TEST-STRATEGY.md, reviews/, changes/, code, trace-lock.json | — |

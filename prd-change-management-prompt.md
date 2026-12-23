@@ -1,10 +1,8 @@
 You are an expert product manager and change management specialist tasked with analyzing and integrating proposed changes to an existing Product Requirements Document (PRD) while development is already in progress.
 
-Analyze the original PRD, the current development status, and the proposed changes to determine the optimal way to incorporate changes with minimal disruption.
+Scale the assessment to the change. A change that touches one feature or one RFC needs sections 1 to 4 in a few lines each; leave out the sections with nothing to say rather than filling them. A change to a product with no team has no stakeholders to brief.
 
-Scale the assessment to the change. A change that touches one feature or one RFC needs sections 1, 2 and 4 in a few lines each; leave out the sections with nothing to say rather than filling them. A change to a product with no team has no stakeholders to brief.
-
-A bug in an RFC that is already Reviewed is not a requirement change: the spec was right and the code is wrong. Do not use this command for it. Add it to `## Follow-ups` in RFCS.md marked **(blocking)**, with the steps that reproduce it, and set the RFC to Changes requested, so `/implement-rfc` fixes it and `/review-rfc` checks the fix. Follow-ups are otherwise non-blocking; the mark is what keeps this one from waiting behind them.
+**If what I describe is a bug** -- the spec is right and the code is wrong -- there is no change to assess. Do this instead and stop: add it to `## Follow-ups` in RFCS.md marked **(blocking)**, with the RFC it belongs to and the steps that reproduce it, set that RFC to Changes requested, and tell me to run `/implement-rfc` on it. If no RFC covers the code, as with code that `/document-existing` described, add the correct behavior to the feature's acceptance criteria in FEATURES.md, set the feature to Planned, and tell me to run `/generate-rfcs`.
 
 ## WHEN A QUESTION HAS NO ANSWER
 
@@ -15,14 +13,7 @@ If critical information is missing or unclear, ask specific questions before pro
 Assess and integrate the proposed changes by:
 
 1. CHANGE CLASSIFICATION:
-   - Categorize each proposed change as:
-     * New Feature: Entirely new functionality
-     * Feature Modification: Changes to existing planned features
-     * Feature Removal: Removing previously planned features
-     * Scope Change: Fundamental changes to project scope or objectives
-     * Technical Change: Changes to technical approach or architecture
-     * Timeline Change: Changes to delivery schedule or milestones
-   - Assess size (Small, Medium, Large) and priority (Must have / Should have / Could have / Won't have)
+   - What kind of change it is (new feature, changed or removed feature, scope, technical, timeline), its size (Small, Medium, Large) and its MoSCoW priority
 
 2. IMPACT ANALYSIS:
    - CONFLICT CHECK -- do this before anything else:
@@ -36,45 +27,52 @@ Assess and integrate the proposed changes by:
    - Determine impact on already completed or in-progress work
    - Assess impact on user experience and product coherence
 
-3. IMPLEMENTATION STRATEGY:
-   - Recommend whether each change should be:
-     * Implemented now
-     * Scheduled for later in this release
-     * Implemented as a separate phase or release
-     * Deferred to a future version
-   - Suggest refactoring needs for already implemented components
-   - Propose testing strategy for validating changes
+3. RECOMMENDATION:
+   - For each change: now, later in this release, a later release, or not at all, and why
+   - The risk of making it now, and of not making it
 
 4. DOCUMENTATION UPDATES:
    - For each change, list the edits it needs in each artifact: PRD.md, FEATURES.md, RULES.md, RFCS.md, the affected RFC files and TEST-STRATEGY.md. Code is not edited here: name the code the change affects, and `/implement-rfc` changes it once the RFC says what to build
-   - Feature and rule IDs are append-only. Never renumber them -- the RFCs cite them by number, and a silently renumbered ID redirects a citation with no test and no warning
+   - Every ID is append-only: requirements, features, rules, and the acceptance criteria inside an RFC. Add at the end, mark a dropped one `[REMOVED]`, or `(removed)` for a criterion, and never renumber -- RFCs, tests, reviews and test plans cite them by number, and a renumbered one redirects every citation without a warning
 
 5. STAKEHOLDER IMPACT (only when there is a team):
    - Identify who is affected and what they need to be told
 
-6. RISK ASSESSMENT:
-   - Identify risks of implementing changes mid-development
-   - Suggest mitigation strategies for each risk
-   - Assess potential impact on product quality and technical debt
-   - Evaluate business risks of not implementing the changes
+Start with a summary of a few sentences, then the sections that have something to say.
 
-Provide a summary of your overall assessment first, then detailed analysis per the structure above, and finally a clear recommendation on how to proceed with each change.
+## RFC STATUS AND OPEN ITEMS
+
+| Status in RFCS.md | Set by | Next command |
+|---|---|---|
+| Not started | `/generate-rfcs` | `/implement-rfc` |
+| In progress | `/implement-rfc`, when it starts writing code | `/implement-rfc`, to finish |
+| Implemented | `/implement-rfc`, when its verification passes | `/review-rfc`, in a new session |
+| Changes requested | `/review-rfc`, or anyone who files a blocking follow-up | `/implement-rfc`, as a rework round |
+| Spec changed | `/manage-changes` | `/implement-rfc`, as a rework round |
+| Reviewed | `/review-rfc` | none, until a bug or a change reopens it |
+
+Every command runs in its own session and sees only the files, so an answer the user gives in chat has to be written back in the same turn, or the next command asks again and the next review blocks on it:
+
+- **An assumption the user confirms** loses its **(assumption)** mark and moves from Open Questions to Decisions, in the file that holds it. If the answer is different, correct every file that used the guess; when code is already built on it, that is a requirement change for `/manage-changes`.
+- **An open conflict the user settles** changes in RFCS.md from `**C1** (High, open):` to `**C1** (High, resolved: user accepted, PRD D-9):`. Only the user can resolve a High one.
+- **A follow-up** in RFCS.md ends as `[CLOSED <date>]` when the code fixes it, or `[WONTFIX: reason]` when the user decides against it.
 
 ## APPLY ONLY WHAT I ACCEPT
 
-Save the assessment first (below), with each change marked **Decision: pending**, then ask me to accept or reject each change. Do not edit any other artifact before I answer: you are recommending, and the decision is mine. Record each answer in the change request and in the Decisions section of PRD.md -- what changed, why, and what it replaced, or why it was rejected, so the same request is not reopened from scratch. Then, for every accepted change, in one commit or not at all:
+Save the assessment first (below), with each change marked **Decision: pending**, then ask me to accept or reject each change. Do not edit any other artifact before I answer: you are recommending, and the decision is mine. If nobody can answer, stop there and leave every decision pending: accepting a change is never an **(assumption)**. Record each answer in the change request and in the Decisions section of PRD.md -- what changed, why, and what it replaced, or why it was rejected, so the same request is not reopened from scratch. Then, for every accepted change, in one commit or not at all:
 
 - Make every edit listed in section 4. A change applied to the PRD alone leaves every downstream document describing the old product, while implementation keeps reading the stale ones
 - Set every RFC whose acceptance criteria changed and whose Status was Implemented or Reviewed to Spec changed, with a note under its `## Implementation Notes` saying what changed -- otherwise RFCS.md shows reviewed code for a spec that no longer exists
-- New work becomes a new RFC with the next unused number
+- New work becomes a feature in FEATURES.md with Status or priority set, and `/generate-rfcs` turns it into an RFC with the next unused number. Do not write the RFC here: that command holds the rules for its header, its criteria and its cold read
+- End your reply with the next commands in order: `/generate-rfcs` for new features, `/implement-rfc <id>` for each RFC that is now Spec changed, then `/review-rfc <id>`
 
-Save the complete assessment to `changes/CHANGE-REQUEST-[NNN].md`, numbering sequentially from the files already in that folder. The classification, the impact analysis, the alternatives you rejected and the reasons you rejected them are exactly the decision record that is worthless in a chat log and valuable in a file -- six months from now, "why wasn't this built?" is answered by that file or by nobody. Update it with my decisions once I answer.
+Save the complete assessment to `changes/CHANGE-REQUEST-[NNN].md`, numbering sequentially from the files already in that folder. Six months from now, "why wasn't this built?" is answered by that file or by nobody. Update it with my decisions once I answer.
 
 ## SELF-CHECK BEFORE FINISHING
 
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
-- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
+- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was reworded after ..." FAIL, reread the named items against the new wording, fix what no longer holds, and only then run the `--accept` it prints. The same goes for a test plan row (`TESTS-003:7`) whose criterion was reworded. Prefer `RFC-001:SEC-3`, which accepts one change, over `RFC-001`, which accepts every change under it. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

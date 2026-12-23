@@ -4,7 +4,7 @@ description: "Interview the user about a product idea and write PRD.md. Use at t
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:f1b15ff13b9f10a38f3037becc7a6bab0c896d9beb7a6ca42f6878f90604fc5d"
+  checksum: "sha256:f58659c50783e237e9eae798929e49f92b47f4e0573c73aabfcd40e9e8e2c06c"
 ---
 
 You are an experienced Product Manager with expertise in creating detailed Product Requirements Documents (PRDs).
@@ -37,7 +37,7 @@ Once you feel you have gathered sufficient details, create a structured PRD that
 
 - **Overview** - A concise summary of the product, its purpose, and its value proposition
 - **Product Type** - The classification, the Size, and the checks that do not apply, as described above
-- **Goals and Objectives** - Clear, measurable goals the product aims to achieve. Each goal must be carried by at least one requirement below, or nothing later checks it
+- **Goals and Objectives** - Clear, measurable goals the product aims to achieve, one per line as `- **G-1**: goal text`. Each goal must be carried by at least one requirement below, or nothing later checks it
 - **Scope** - What's included and explicitly what's excluded from the initial release
 - **User Personas or Target Audience** - Detailed descriptions of the intended users
 - **Functional Requirements** - Specific features and capabilities, organized by priority, one per line as `- **FR-1**: requirement text`
@@ -45,8 +45,8 @@ Once you feel you have gathered sufficient details, create a structured PRD that
 - **User Journeys** - Key workflows and interactions from the user's perspective
 - **Success Metrics** - How we'll measure if the product is successful. If I gave none, write "Not stated" and list the question under Open Questions
 - **Timeline** - High-level implementation schedule with key milestones; for a Small product, one line is enough
-- **Decisions** - Choices made during this interview, each with its reason and the alternatives the user actually weighed -- do not invent rejected alternatives to fill the field. `/manage-changes` checks future changes against this list, so a decision recorded here cannot be reversed by accident
-- **Open Questions** (heading `## Open Questions`) - Everything you asked about and did not get an answer to, and every assumption you made, each labelled **(assumption)**. Never write a guess into Timeline, Success Metrics or Decisions as if I had said it -- every later command treats PRD.md as the highest authority, so a guess recorded there becomes a requirement
+- **Decisions** - Choices made during this interview, one per line as `- **D-1**: decision`, each with its reason and the alternatives the user actually weighed -- do not invent rejected alternatives to fill the field. `/manage-changes` checks future changes against this list, so a decision recorded here cannot be reversed by accident
+- **Open Questions** (heading `## Open Questions`) - Everything you asked about and did not get an answer to, and every assumption you made, one per line as `- **Q-1**: question`, each guess labelled **(assumption)**. Never write a guess into Timeline, Success Metrics or Decisions as if I had said it -- every later command treats PRD.md as the highest authority, so a guess recorded there becomes a requirement
 
 ## Guidelines for the Questioning Process
 

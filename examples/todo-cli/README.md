@@ -11,7 +11,7 @@ The run has two parts:
 
 The files from part 1 that part 2 did not touch (the PRD's structure, the 56 rules, the first five RFCs' design) are 3.1.0 output. 3.2.0 would write fewer rules for a product this size, but regenerating them would have changed everything built on them.
 
-Nothing here is hand-edited, including this folder's `CLAUDE.md` and `AGENTS.md`, which `/generate-rules` wrote. There are two exceptions:
+Nothing here is hand-edited, including this folder's `CLAUDE.md` and `AGENTS.md`, which `/generate-rules` wrote. There are three exceptions:
 
 - this README;
 - two lines in [RFCS.md](RFCS.md), written by the person running the example: the note that RFC-006 passed its third cold read, and the roadmap line saying it could start;

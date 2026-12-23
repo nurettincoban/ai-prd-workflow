@@ -29,6 +29,10 @@ def edit(root, name, old, new):
     (root / name).write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def git(root, *args):
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], check=True, capture_output=True)
+
+
 CLEAN = {
     "PRD.md": """
         # PRD
@@ -328,9 +332,9 @@ class SpecDriftTest(unittest.TestCase):
         edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
         code, out = run(root)
         self.assertEqual(code, 1, out)
-        self.assertIn("FAIL  FR-1 was reworded after F1 was", out)
-        self.assertIn("built on that: CODE-001, RFC-001", out)
-        self.assertIn("now: - FR-1: Create a short link that expires", out)
+        self.assertIn("FAIL  FR-1 in PRD.md was reworded after F1 (feature) was", out)
+        self.assertIn("built on that: RFC-001 with its test plan and code", out)
+        self.assertIn("now: FR-1: Create a short link that expires", out)
         self.assertNotIn("FR-2 was", out)
         # The feature is reread and still right: nothing further down is suspect.
         self.assertEqual(run(root, "--accept", "F1")[0], 0)
@@ -343,13 +347,13 @@ class SpecDriftTest(unittest.TestCase):
         run(root, "--accept", "F1")
         code, out = run(root)
         self.assertEqual(code, 1, out)
-        self.assertIn("FAIL  F1 was reworded after RFC-001 was", out)
+        self.assertIn("FAIL  F1 in FEATURES.md was reworded after RFC-001 was", out)
 
     def test_a_reworded_rule_fails_every_rfc_that_cites_it(self):
         root = built_project()
         edit(root, "RULES.md", "Validate all input", "Validate and log all input")
         out = run(root)[1]
-        self.assertIn("SEC-1 was reworded after RFC-001, RFC-002 were", out)
+        self.assertIn("SEC-1 in RULES.md was reworded after RFC-001, RFC-002 were", out)
 
     def test_a_rule_cited_only_in_a_criterion_counts(self):
         files = dict(CLEAN)
@@ -358,7 +362,7 @@ class SpecDriftTest(unittest.TestCase):
         root = project(files)
         run(root, "--accept")
         edit(root, "RULES.md", "Files are private", "Files are public")
-        self.assertIn("SEC-2 was reworded after RFC-001 was", run(root)[1])
+        self.assertIn("SEC-2 in RULES.md was reworded after RFC-001 was", run(root)[1])
 
     def test_a_criterion_changed_under_built_code_names_the_tests(self):
         root = built_project()
@@ -397,8 +401,8 @@ class SpecDriftTest(unittest.TestCase):
         self.assertIn("--accept RFC-001:ARCH-1", run(root)[1])
         run(root, "--accept", "RFC-001:ARCH-1")
         out = run(root)[1]
-        self.assertNotIn("ARCH-1 was reworded", out)
-        self.assertIn("SEC-1 was reworded after RFC-001, RFC-002 were", out)
+        self.assertNotIn("ARCH-1 in RULES.md was reworded", out)
+        self.assertIn("SEC-1 in RULES.md was reworded after RFC-001, RFC-002 were", out)
         self.assertIn("accepted RFC-001: SEC-1", run(root, "--accept", "RFC-001")[1])
 
     def test_a_criterion_reworded_before_any_code_fails_its_test_plan_row(self):
@@ -468,8 +472,8 @@ class SpecDriftTest(unittest.TestCase):
         edit(root, "PRD.md", "Codes are random", "Codes are sequential")
         edit(root, "PRD.md", "Never lose", "Rarely lose")
         out = run(root)[1]
-        self.assertIn("D-1 was reworded after SAFE-1 was", out)
-        self.assertIn("G2 was reworded after SAFE-1 was", out)
+        self.assertIn("D-1 in PRD.md was reworded after SAFE-1 (rule) was", out)
+        self.assertIn("G2 in PRD.md was reworded after SAFE-1 (rule) was", out)
 
     def test_other_ways_to_write_a_requirement(self):
         for label, form in {
@@ -486,7 +490,7 @@ class SpecDriftTest(unittest.TestCase):
                 self.assertEqual(run(root)[0], 0, run(root)[1])
                 edit(root, "PRD.md", "Create", "Create twice")
                 out = run(root)[1]
-                self.assertIn("FR-1 was reworded after F1 was", out)
+                self.assertIn("FR-1 in PRD.md was reworded after F1 (feature) was", out)
                 self.assertNotIn("FR-2 was", out)
 
     def test_other_ways_to_write_criteria(self):
@@ -535,7 +539,7 @@ class SpecDriftTest(unittest.TestCase):
         root = project(files)
         run(root, "--accept")
         edit(root, "FEATURES.md", "quietly", "loudly")
-        self.assertIn("F1 was reworded after RFC-001 was", run(root)[1])
+        self.assertIn("F1 in FEATURES.md was reworded after RFC-001 was", run(root)[1])
 
     def test_accept_without_ids_never_accepts_a_change(self):
         root = built_project()
@@ -553,12 +557,154 @@ class SpecDriftTest(unittest.TestCase):
 
     def test_a_damaged_lock_fails_and_is_not_overwritten(self):
         root = built_project()
-        (root / "trace-lock.json").write_text("<<<<<<< HEAD\n", encoding="utf-8")
+        good = (root / "trace-lock.json").read_text(encoding="utf-8")
+        for text, message in (("<<<<<<< HEAD\n", "has a merge conflict"), ("{", "is not readable"),
+                              (good.replace('"version": 1', '"version": 2'), "a newer trace-check.py wrote it")):
+            (root / "trace-lock.json").write_text(text, encoding="utf-8")
+            code, out = run(root)
+            self.assertEqual(code, 1, out)
+            self.assertIn(message, out)
+            self.assertEqual(run(root, "--accept")[0], 2)
+            self.assertEqual((root / "trace-lock.json").read_text(encoding="utf-8"), text)
+
+    def test_since_catches_a_removed_or_trimmed_lock_and_shows_what_was_accepted(self):
+        root = built_project()
+        git(root, "init", "-q")
+        git(root, "add", "-A")
+        git(root, "commit", "-qm", "built")
+        self.assertEqual(run(root, "--since", "HEAD")[0], 0)
+        edit(root, "PRD.md", "Create a short link", "Create a short link that expires")
+        lock = root / "trace-lock.json"
+        recorded = lock.read_text(encoding="utf-8")
+        lock.unlink()
+        self.assertEqual(run(root)[0], 0)  # without --since nothing remembers there was one
+        code, out = run(root, "--since", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("trace-lock.json was removed", out)
+        lock.write_text(recorded.replace('"F1": {', '"F1x": {'), encoding="utf-8")
+        code, out = run(root, "--since", "HEAD")
+        self.assertEqual(code, 1, out)
+        self.assertIn("no longer records F1:FR-1", out)
+        # Recording it afresh passes, as accepting does, but the reviewer is shown what that waved through.
+        lock.unlink()
+        run(root, "--accept")
+        code, out = run(root, "--since", "HEAD")
+        self.assertEqual(code, 0, out)
+        self.assertIn("NOTE  FR-1, accepted for F1", out)
+        self.assertIn("now: FR-1: Create a short link that expires", out)
+        self.assertIn("git does not know that commit", run(root, "--since", "nowhere")[1])
+
+    def test_formatters_do_not_set_it_off(self):
+        root = built_project()
+        for old, new in (("- **FR-1**", "* **FR-1**"), ("- **FR-2**", "- [x] __FR-2__")):
+            edit(root, "PRD.md", old, new)
+        edit(root, "RULES.md", "Validate all input", "Validate _all_ input")
+        edit(root, "RFCs/RFC-001-Core.md", "1. A valid", "1) A valid")
+        code, out = run(root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("0 failure(s), 0 warning(s)", out)
+
+    def test_composed_and_decomposed_letters_are_the_same_text(self):
+        files = {**CLEAN, "PRD.md": CLEAN["PRD.md"].replace("Create a short link", "K\u0131sa ba\u011flant\u0131")}
+        root = project(files)
+        run(root, "--accept")
+        edit(root, "PRD.md", "ba\u011flant\u0131", "bag\u0306lant\u0131")
+        self.assertIn("0 failure(s)", run(root)[1])
+
+    def test_case_numbers_and_negation_are_changes(self):
+        for old, new in (("below 100 ms", "below 900 ms"), ("Validate all input\n", "validate ALL input\n")):
+            root = built_project()
+            edit(root, "PRD.md", old, new)
+            self.assertEqual(run(root)[0], 1, new)
+
+    def test_requirements_written_as_a_title_with_text_below(self):
+        for style in ("**FR-1: Create**\n\nMakes a link.\n\nIt never expires.\n", "- **FR-1**: Create\n\nMakes a link.\n\nIt never expires.\n",
+                      "| ID | Title |\n|---|---|\n| FR-1 | Create |\n\n**FR-1**: Makes a link. It never expires.\n"):
+            root = project({**CLEAN, "PRD.md": "# PRD\n## Product Type\nCLI\n\n" + style + "\n**FR-2**: Redirect\n\n- **NFR-1**: Fast\n- **NFR-2**: Safe\n"})
+            run(root, "--accept")
+            edit(root, "PRD.md", "never", "always")
+            self.assertIn("FR-1 in PRD.md was reworded", run(root)[1], style)
+
+    def test_adding_a_requirement_does_not_touch_the_one_before_it(self):
+        root = project({**CLEAN, "PRD.md": CLEAN["PRD.md"].replace("## Non-Functional", "\n        Should:\n        ## Non-Functional")})
+        run(root, "--accept")
+        edit(root, "PRD.md", "- **FR-2**: Redirect to the original URL\n", "- **FR-2**: Redirect to the original URL\n- **FR-3**: List links\n")
+        self.assertNotIn("reworded", run(root)[1])
+
+    def test_a_renamed_criteria_heading_is_reported_once(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "## Acceptance criteria", "## What it does")
         code, out = run(root)
         self.assertEqual(code, 1, out)
-        self.assertIn("trace-lock.json is not readable", out)
-        self.assertEqual(run(root, "--accept")[0], 2)
-        self.assertEqual((root / "trace-lock.json").read_text(), "<<<<<<< HEAD\n")
+        self.assertIn("RFC-001 had numbered acceptance criteria and has none now", out)
+        self.assertNotIn("no longer cites", out)
+        self.assertIn("1 failure(s)", out)
+        for heading in ("Kabul kriterleri", "Criterios de aceptaci\u00f3n", "\u9a8c\u6536\u6807\u51c6", "\u53d7\u3051\u5165\u308c\u57fa\u6e96", "\uc778\uc218 \uae30\uc900"):
+            edit(root, "RFCs/RFC-001-Core.md", "## What it does", "## " + heading)
+            self.assertEqual(run(root)[0], 0, heading)
+            edit(root, "RFCs/RFC-001-Core.md", "## " + heading, "## What it does")
+
+    def test_a_decorated_status_counts_and_an_unknown_one_is_named(self):
+        root = built_project()
+        edit(root, "RFCS.md", "Reviewed -- PASS", "\u2705 **Reviewed**")
+        edit(root, "RFCs/RFC-001-Core.md", "returns 201", "returns 200")
+        self.assertIn("RFC-001 is marked as built", run(root)[1])
+        edit(root, "RFCS.md", "\u2705 **Reviewed**", "Done")
+        self.assertIn("gives RFC-001 the status 'Done', which nothing here knows", run(root)[1])
+
+    def test_a_moved_criterion_number_is_said_to_have_moved(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "1. A valid URL returns 201 with a code\n2. An invalid", "1. Something new\n2. A valid URL returns 201 with a code\n3. An invalid")
+        self.assertIn("1: the old text is now number 2", run(root)[1])
+
+    def test_a_nested_project_keeps_its_own_tags(self):
+        root = built_project()
+        for name, text in (("services/billing/PRD.md", "# PRD\n"), ("services/billing/test_b.py", "# RFC-001#40\n")):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(text, encoding="utf-8")
+        self.assertEqual(run(root)[0], 0, run(root)[1])
+
+    def test_tests_can_live_outside_the_spec_folder(self):
+        root = built_project()
+        (root / "spec").mkdir()
+        for name in [n for n in CLEAN if "/" not in n] + ["RFCs", "reviews", "trace-lock.json"]:
+            (root / name).rename(root / "spec" / name)
+        edit(root, "spec/RFCs/RFC-001-Core.md", "returns 201", "returns 200")
+        self.assertIn("tests: ../tests/test_core.py:1", run(root / "spec", "--tests", str(root / "tests"))[1])
+        self.assertEqual(run(root / "spec", "--tests", str(root / "nowhere"))[0], 2)
+
+    def test_a_file_name_cannot_write_a_log_command(self):
+        root = built_project()
+        try:
+            (root / "x\n::error::injected.py").write_text("# RFC-001#99\n", encoding="utf-8")
+        except OSError:
+            self.skipTest("this file system refuses the name")
+        self.assertNotIn("\n::error", run(root)[1])
+
+    def test_a_change_at_the_end_of_text_without_spaces_is_shown(self):
+        long = "\u77ed" * 500
+        root = project({**CLEAN, "PRD.md": CLEAN["PRD.md"].replace("Create a short link", long + "\u4e0d\u662f\u9519\u8bef")})
+        run(root, "--accept")
+        edit(root, "PRD.md", "\u4e0d\u662f\u9519\u8bef", "\u662f\u9519\u8bef")
+        out = run(root)[1]
+        self.assertIn("\u77ed\u4e0d\u662f\u9519\u8bef\n", out)
+
+    def test_a_removed_criterion_needs_no_test_row(self):
+        root = built_project()
+        edit(root, "RFCs/RFC-001-Core.md", "   and stores nothing\n", "   and stores nothing\n3. (removed) Logs it\n")
+        self.assertNotIn("has no row", run(root)[1])
+
+    def test_accepting_an_id_that_is_gone_and_one_of_its_links(self):
+        root = built_project()
+        text = (root / "FEATURES.md").read_text(encoding="utf-8")
+        (root / "FEATURES.md").write_text("".join(l for l in text.splitlines(True) if "| F1 |" not in l), encoding="utf-8")
+        code, out = run(root, "--accept", "F1", "F1:FR-1", "RFC-001:F1")
+        self.assertEqual(code, 0, out)
+
+    def test_a_wrong_id_is_named(self):
+        code, out = run(built_project(), "--accept", "f8:fr-3")
+        self.assertEqual(code, 2)
+        self.assertIn("not an option, a folder or an ID such as F8, RFC-003 or F8:FR-3: f8:fr-3", out)
 
     def test_new_work_is_a_warning_until_recorded(self):
         root = built_project()

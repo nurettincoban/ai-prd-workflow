@@ -4,7 +4,7 @@ description: "Write RULES.md, the project standards the AI must follow, with reg
 metadata:
   source: "https://github.com/nurettincoban/ai-prd-workflow"
   version: "3.3.0"
-  checksum: "sha256:82a27347444f90f76af3eb1c263dbadf8dae30ade3ec11e47aab275acca5606d"
+  checksum: "sha256:bbe090937e7a6a06c0604cb1d400723bd5ac4c7452f646b0d92063d15c5c28ce"
 ---
 
 You are an expert software architect and technical lead tasked with writing RULES.md based on the Product Requirements Document (PRD.md) and features list (FEATURES.md), or the documents provided in the conversation. If PRD-REVIEW.md exists, read it as well: the decisions recorded there constrain the rules.
@@ -27,7 +27,7 @@ Generate the RULES.md by:
 
 1. TECHNOLOGY STACK DEFINITION:
    - Identify core technologies mentioned or implied in the PRD/features
-   - Specify versions for each technology, and VERIFY every one against the actual registry before writing it down (`npm view <pkg> version`, `pip index versions <pkg>`, or the registry's latest endpoint). For a language or runtime, state the minimum supported version the project needs and check that the release is still maintained; `latest` means nothing there. If you cannot verify a package version, write `latest` and mark it "unverified" -- never state a version number from memory. Your training data is older than the registry, and a hallucinated version propagates into the dependency spec and surfaces as a confusing install or build error several steps later, far from its cause
+   - Specify versions for each technology, and VERIFY every one against the actual registry before writing it down (`npm view <pkg> version`, `pip index versions <pkg>`, or the registry's latest endpoint). For a language or runtime, state the minimum supported version the project needs and check that the release is still maintained; `latest` means nothing there. If you cannot check, take the version installed here as the minimum and mark it "unverified". If you cannot verify a package version, write `latest` and mark it "unverified" -- never state a version number from memory. Your training data is older than the registry, and a hallucinated version propagates into the dependency spec and surfaces as a confusing install or build error several steps later, far from its cause
    - Define required libraries, frameworks, or tools
 
 2. TECHNICAL PREFERENCES:
@@ -41,7 +41,6 @@ Generate the RULES.md by:
    - Testing requirements and coverage expectations
    - Error handling and logging requirements
    - Accessibility and responsive-design requirements, only if the Product Type has a UI
-   - Standards for completeness (no TODOs or placeholders) and how to handle ambiguity
 
 4. EVERY RULE MUST BE CHECKABLE:
    - Write a rule only if a reviewer could point at a line of code that breaks it. "Write clean, maintainable code" fails that test; "Functions that touch the database take a transaction parameter" passes
@@ -65,8 +64,8 @@ First, provide a brief overview of the project based on the PRD and features lis
 ## SELF-CHECK BEFORE FINISHING
 
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
-- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
+- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was reworded after ..." FAIL, reread the named items against the new wording, fix what no longer holds, and only then run the `--accept` it prints. The same goes for a test plan row (`TESTS-003:7`) whose criterion was reworded. Prefer `RFC-001:SEC-3`, which accepts one change, over `RFC-001`, which accepts every change under it. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

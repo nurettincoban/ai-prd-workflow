@@ -20,16 +20,11 @@ Extract and organize the features by:
    - Distinguish core features from enhancements
 
 2. PRIORITIZATION:
-   - Apply MoSCoW prioritization to each feature:
-     * Must have: Critical for the minimum viable product
-     * Should have: Important but not critical for initial release
-     * Could have: Desirable but can be deferred
-     * Won't have: Out of scope for current release but noted for future
-   - Consider dependencies between features when prioritizing
+   - Give each feature a MoSCoW priority. Must is what the first release cannot ship without, not everything the PRD mentions: a list where every feature is Must sets no priority. Consider dependencies between features
 
 3. FEATURE DETAILING:
    - Clear, concise description for each feature
-   - Acceptance criteria that include the edge cases and constraints that matter: anything left out of the criteria is not tested and will not be built
+   - Acceptance criteria that say, in a sentence or two, what must be true for the feature to count as delivered, with the edge cases that change its scope. The RFC turns them into numbered, testable criteria, and those are the ones tested: spelling out every case here makes a second, vaguer copy that outranks the RFC
 
 4. IMPLEMENTATION COMPLEXITY:
    - Relative complexity for each feature (Low, Medium, High), noting a third-party integration or an unusual technical risk in the criteria where there is one
@@ -49,8 +44,8 @@ Feature IDs are permanent. If FEATURES.md already exists, preserve every existin
 ## SELF-CHECK BEFORE FINISHING
 
 - Recount every summary table from the actual content. Never carry a count forward from earlier in your own output.
-- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers, section references -- points at what the surrounding text claims it does. A reference to a VALID but WRONG ID is the dangerous case: nothing looks malformed, so readers are quietly misled.
+- Verify every internal cross-reference -- feature IDs, rule IDs, RFC numbers -- points at what the surrounding text claims it does. A valid but wrong ID is the dangerous case: nothing looks malformed.
 - Confirm no two tables in the document disagree with each other.
 - If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it on the project (`python3 <path>/trace-check.py .`) and fix every FAIL it reports. It checks mechanically what reading does unreliably: that IDs in definitions and RFC header lines resolve, that requirements and Must-have features are covered, that RFC dependencies, review records and the test plan agree with the files on disk. It checks only what exists so far, and not the feature and rule IDs cited in running text -- check those yourself.
-- Then run it once more with `--accept`, which records in `trace-lock.json` the wording of everything the documents rely on, so a later rewording shows up as a FAIL on whatever was written against the old text. For each "was reworded after ..." FAIL, reread the named items against the new wording, fix what no longer holds, and only then run the `--accept` it prints. The same goes for a test plan row (`TESTS-003:7`) whose criterion was reworded. Prefer `RFC-001:SEC-3`, which accepts one change, over `RFC-001`, which accepts every change under it. Never accept an ID you did not reread: that turns a visible contradiction back into a silent one
+- Then run it with `--accept`, which records in `trace-lock.json` the wording everything was written against. Once something recorded is reworded, the check fails and prints what to reread and the exact `--accept` for each item. Reread it and fix what no longer holds before you accept it: accepting unread turns a visible contradiction back into a silent one. Accept items one at a time as printed (`RFC-001:SEC-3`), and leave to the user any change they did not ask for
 - State in your reply, not in the file you wrote, that you ran these checks and what they turned up: a self-check section in the artifact is read by every later command and helps none of them.

@@ -82,15 +82,17 @@ def main():
             path.write_text(original, encoding="utf-8")
             total[kind] = total.get(kind, 0) + 1
             base = node.split("#")[0]
-            wanted = rf"{base} is (?:marked as built|unfinished)|{base} criteria .* changed after|{base}'s criteria changed" if "#" in node else rf"\b{node} was reworded after"
+            wanted = rf"{base} is (?:marked as built|unfinished)|{base} criteria .* changed after|{base}'s criteria changed" if "#" in node else rf"\b{node} in \S+ was reworded after"
             if re.search(wanted, text):
                 seen[kind] = seen.get(kind, 0) + 1
             else:
                 print(f"  MISSED {node}")
                 ok = False
-        # Edits that change no meaning: code formatting removed, and notes appended to every RFC.
-        for path in [work / "PRD.md", work / "FEATURES.md", *(work / "RFCs").glob("*.md")]:
+        # Edits that change no meaning: what a formatter does to every line, and notes appended to every RFC.
+        for path in [work / "PRD.md", work / "FEATURES.md", work / "RULES.md", *(work / "RFCs").glob("*.md")]:
             text = path.read_text(encoding="utf-8").replace("`", "")
+            text = re.sub(r"^- ", "* ", text, flags=re.M)
+            text = re.sub(r"\*\*([A-Za-z][^*\n]*)\*\*", r"__\1__", text)
             path.write_text(text + ("\n## Implementation Notes\n\nA later note.\n" if path.parent.name == "RFCs" else ""), encoding="utf-8")
         false_alarms = findings(work)
         for message in false_alarms:

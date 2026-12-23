@@ -13,22 +13,44 @@ This implementation covers RFC-[ID]. Refer to:
 
 ## WHEN ARTIFACTS CONFLICT
 
-Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Where this prompt's generic guidance conflicts with RULES.md, RULES.md wins -- it was written for this project and this prompt was not. Never resolve a contradiction between two artifacts silently: state it, say which one you followed and why, and flag the other for correction under an `## Open conflicts` heading in RFCS.md (in the file you write, if RFCS.md does not exist yet). `/implement-rfc`, `/review-rfc` and `/workflow-status` read that list; a flag left anywhere else is read by nobody.
+Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Where this prompt's generic guidance conflicts with RULES.md, RULES.md wins -- it was written for this project and this prompt was not. Never resolve a contradiction between two artifacts silently: say which one you followed and why, and flag the other for correction as a list item under `## Open conflicts` in RFCS.md (in the file you write, if RFCS.md does not exist yet), which is the one list later commands read. Use exactly this form, because `trace-check.py` reads it and skips anything else:
+
+`- **C3** (High, open): what contradicts what, which one was followed, and every RFC it touches by ID`
+
+**High** means that following it breaks a requirement or goal in PRD.md; **Note** means two artifacts disagree and neither does. An unanswered question is not a conflict, however much depends on it: it is an **(assumption)**.
+
+## RFC STATUS AND OPEN ITEMS
+
+| Status in RFCS.md | Set by | Next command |
+|---|---|---|
+| Not started | `/generate-rfcs` | `/implement-rfc` |
+| In progress | `/implement-rfc`, when it starts writing code | `/implement-rfc`, to finish |
+| Implemented | `/implement-rfc`, when its verification passes | `/review-rfc`, in a new session |
+| Changes requested | `/review-rfc`, or anyone who files a blocking follow-up | `/implement-rfc`, as a rework round |
+| Spec changed | `/manage-changes` | `/implement-rfc`, as a rework round |
+| Reviewed | `/review-rfc` | none, until a bug or a change reopens it |
+
+Every command runs in its own session and sees only the files, so an answer the user gives in chat has to be written back in the same turn, or the next command asks again and the next review blocks on it:
+
+- **An assumption the user confirms** loses its **(assumption)** mark and moves from Open Questions to Decisions, in the file that holds it. If the answer is different, correct every file that used the guess; when code is already built on it, that is a requirement change for `/manage-changes`.
+- **An open conflict the user settles** changes in RFCS.md from `**C1** (High, open):` to `**C1** (High, resolved: user accepted, PRD D-9):`. Only the user can resolve a High one.
+- **A follow-up** in RFCS.md ends as `[CLOSED <date>]` when the code fixes it, or `[WONTFIX: reason]` when the user decides against it.
 
 ## Two-Phase Approach
 
 ### Phase 1: Planning (No Code)
 1. Check the RFC's declared predecessors. Each must have Status Implemented or Reviewed in RFCS.md; Changes requested and Spec changed do not count, because the interface may still change. If any falls short, stop and tell me which one -- code built on a missing predecessor is written against an interface nobody has built. Continue only if I explicitly tell you to
-2. Analyze the requirements and existing codebase
-3. Present a comprehensive implementation plan covering:
+2. If the Status is Changes requested or Spec changed, this is a rework round. Plan only what reopened the RFC, not the whole RFC again: the blocking issues of the last review round, the follow-ups marked **(blocking)** against it, or the criteria named in the change request and in Implementation Notes
+3. Analyze the requirements and existing codebase
+4. Present an implementation plan, as long as the RFC needs and no longer, covering:
    - Files to create or modify
    - Key components, data structures, and APIs
    - Proposed implementation sequence
    - Technical decisions and trade-offs
    - Potential impacts on existing functionality
    - **What this RFC rests on that nobody has confirmed**: every **(assumption)** in the RFC, every open question in PRD.md, FEATURES.md or RULES.md that it depends on, and every entry under `## Open conflicts` in RFCS.md that touches it, and any guess its cold read left open. Ask me to confirm or change each one. This is the last point where a guess costs a sentence to fix instead of a rewrite
-4. Wait for explicit user approval before proceeding
-5. Address any feedback or modifications from the user
+   - This RFC's open follow-ups: which to fix now, and which to close as `[WONTFIX: reason]`
+5. Wait for my approval, and write every answer I give back into the files as described above, before any code
 
 If nobody can approve -- the run is non-interactive -- write the plan into `## Implementation Notes` and proceed only if no open High conflict touches this RFC; otherwise stop and report it. Record in the notes that the plan was not approved, so the reviewer and `/workflow-status` can see it.
 
@@ -36,8 +58,6 @@ If nobody can approve -- the run is non-interactive -- write the plan into `## I
 Set this RFC's Status in RFCS.md to In progress when you start.
 1. Follow the approved plan. Record every deviation from the RFC or the plan in the RFC file itself, under a final `## Implementation Notes` section: what changed, why, and whether I approved it. The reviewer works in a fresh session from the files alone -- a deviation explained only in chat is indistinguishable from a bug
 2. Implement in logical segments as outlined
-3. Explain your approach for complex sections
-4. Self-review before finalizing
 
 ## Implementation Standards
 1. Follow all conventions in RULES.md
@@ -58,6 +78,6 @@ Only implement features in this RFC. If you identify dependencies on other RFCs,
 1. All code changes necessary to implement the RFC
 2. Necessary tests per the project's testing standards
 3. Notes on architectural decisions, especially any deviations from the plan
-4. **STATUS** -- set this RFC's Status in RFCS.md to Implemented once the verification below passes; leave it In progress, and say why, if it does not. This applies to a fix round after Changes requested too: Implemented means "waiting for review", and only `/review-rfc` sets Reviewed. In a fix round, fix every blocking issue in the last review round and every follow-up marked **(blocking)** against this RFC, and mark each follow-up you fixed `[CLOSED in <round>]` in RFCS.md: nobody else closes them, and a list that only grows stops being read. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it with `--accept` after setting Implemented, which records in `trace-lock.json` the criteria this code was built from; when it says criteria changed since the code was accepted, bring the code and tests in line with each one first, then run `--accept CODE-[ID]`
+4. **STATUS** -- set Implemented in RFCS.md once the verification below passes; leave it In progress, and say why, if it does not. Implemented means "waiting for review", in a rework round too. In a rework round, mark each follow-up you fixed `[CLOSED <date>]`. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it with `--accept` after setting Implemented, which records in `trace-lock.json` the criteria this code was built from. When it says criteria changed since the code was accepted, bring the code and tests in line with each one first, then accept that one (`--accept CODE-[ID]:7`)
 5. **FILES CHANGED** -- under `## Implementation Notes` in the RFC, list every file this RFC created or modified and the commit or branch that holds them. The reviewer starts in a fresh session with no diff; without this list it either audits the whole repository or only the files the RFC predicted
 6. **VERIFICATION** -- run the project's build, typecheck, and test commands and paste the actual output. An RFC is not complete until every acceptance criterion has been *demonstrated*, not asserted. If a criterion cannot be verified automatically, say so and describe the manual check; a check that needs a person or another machine belongs in RFCS.md's release checklist and does not keep the RFC In progress. If the project produces a build artifact, verify at least one end-to-end path against the **built output**, not the source -- a green unit suite does not prove a shippable package.

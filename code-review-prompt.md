@@ -15,17 +15,38 @@ Review the implementation of the specified RFC and provide a thorough, actionabl
 
 ## WHEN ARTIFACTS CONFLICT
 
-Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Where this prompt's generic guidance conflicts with RULES.md, RULES.md wins -- it was written for this project and this prompt was not. Never resolve a contradiction between two artifacts silently: state it, say which one you followed and why, and flag the other for correction under an `## Open conflicts` heading in RFCS.md (in the file you write, if RFCS.md does not exist yet). `/implement-rfc`, `/review-rfc` and `/workflow-status` read that list; a flag left anywhere else is read by nobody.
+Order of authority: PRD.md > FEATURES.md > RULES.md > RFCs > generated plans. Where this prompt's generic guidance conflicts with RULES.md, RULES.md wins -- it was written for this project and this prompt was not. Never resolve a contradiction between two artifacts silently: say which one you followed and why, and flag the other for correction as a list item under `## Open conflicts` in RFCS.md (in the file you write, if RFCS.md does not exist yet), which is the one list later commands read. Use exactly this form, because `trace-check.py` reads it and skips anything else:
+
+`- **C3** (High, open): what contradicts what, which one was followed, and every RFC it touches by ID`
+
+**High** means that following it breaks a requirement or goal in PRD.md; **Note** means two artifacts disagree and neither does. An unanswered question is not a conflict, however much depends on it: it is an **(assumption)**.
 
 ## STEP 0: RUN IT
 
-The RFC's Status must be Implemented, or Reviewed when the user asks for it to be reviewed again (a new round, for example after the instructions or a predecessor changed). If it is In progress or Not started, say so and stop: there is nothing finished to review.
+The RFC's Status must be Implemented, or Reviewed when the user asks for it to be reviewed again (a new round, for example after the instructions or a predecessor changed). At any other Status, say so, name the next command from the table below, and stop: there is nothing finished to review.
 
-Before assessing anything, run the project's build, typecheck, and test suite. Paste the actual output. Then verify each acceptance criterion has a test that would FAIL if the behavior regressed -- a passing suite is not evidence that the criteria are covered. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it too: a FAIL that names this RFC or its code (`CODE-[ID]`) is a blocking issue, because `trace-lock.json` shows the code was built from a spec that has since changed. Do not `--accept` it yourself to make it pass, and check that criteria reworded since the last round were really rebuilt and not only accepted. Reading code cannot distinguish "this test asserts the right thing" from "this test passes," so do not judge it by reading: for each criterion, and for each property a user relies on (no data lost, no partial write, the right exit code), break the code on purpose -- delete the line, flip the condition -- run the tests, confirm one fails, and restore it. List what you broke and whether a test caught it.
+Before assessing anything, run the project's build, typecheck, and test suite. Paste the actual output. Then verify each acceptance criterion has a test that would FAIL if the behavior regressed -- a passing suite is not evidence that the criteria are covered. If `trace-check.py` is available -- in a `scripts/` folder beside these instructions, or in the project's own `scripts/` folder -- run it too: a FAIL that names this RFC or its code (`CODE-[ID]`) is a blocking issue, because `trace-lock.json` shows the code was built from a spec that has since changed. Do not `--accept` it yourself to make it pass, and check that criteria reworded since the last round were really rebuilt and not only accepted. Reading code cannot distinguish "this test asserts the right thing" from "this test passes," so do not judge it by reading: for each criterion, and for each property a user relies on (no data lost, no partial write, the right exit code), break the code on purpose -- delete the line, flip the condition -- run the tests, confirm one fails, and undo it. Do this in a scratch copy, or show at the end that `git status` and `git diff` are what they were before you started: a planted bug you forgot ships under your PASS. For a Small product, do it for the properties a user relies on and for any criterion whose test you doubt. List what you broke and whether a test caught it.
 
 Then use the product as the user in PRD.md would: run its main commands or screens, read its help and error messages, and check its goals, not only the RFC's criteria. A criterion can pass while the goal it serves fails.
 
 If you cannot execute commands in this environment, say so explicitly and mark every verdict below as unverified rather than assessing by reading alone.
+
+## RFC STATUS AND OPEN ITEMS
+
+| Status in RFCS.md | Set by | Next command |
+|---|---|---|
+| Not started | `/generate-rfcs` | `/implement-rfc` |
+| In progress | `/implement-rfc`, when it starts writing code | `/implement-rfc`, to finish |
+| Implemented | `/implement-rfc`, when its verification passes | `/review-rfc`, in a new session |
+| Changes requested | `/review-rfc`, or anyone who files a blocking follow-up | `/implement-rfc`, as a rework round |
+| Spec changed | `/manage-changes` | `/implement-rfc`, as a rework round |
+| Reviewed | `/review-rfc` | none, until a bug or a change reopens it |
+
+Every command runs in its own session and sees only the files, so an answer the user gives in chat has to be written back in the same turn, or the next command asks again and the next review blocks on it:
+
+- **An assumption the user confirms** loses its **(assumption)** mark and moves from Open Questions to Decisions, in the file that holds it. If the answer is different, correct every file that used the guess; when code is already built on it, that is a requirement change for `/manage-changes`.
+- **An open conflict the user settles** changes in RFCS.md from `**C1** (High, open):` to `**C1** (High, resolved: user accepted, PRD D-9):`. Only the user can resolve a High one.
+- **A follow-up** in RFCS.md ends as `[CLOSED <date>]` when the code fixes it, or `[WONTFIX: reason]` when the user decides against it.
 
 ## PRODUCT TYPE
 
@@ -48,22 +69,13 @@ Mark an inapplicable dimension N/A with one line of reasoning. Do not fill it wi
 - Are error handling and logging standards met?
 
 ### 3. SECURITY
-- Input validation and sanitization
-- Authentication and authorization correctness
-- Data exposure risks (sensitive data in logs, responses, or errors)
-- Protection against common vulnerabilities (injection, XSS, CSRF)
+What a hostile user or a careless caller could do with this code: injection, access to somebody else's data, secrets in logs, responses or errors
 
 ### 4. PERFORMANCE
-- Unnecessary computations, database calls, or API requests
-- Missing caching opportunities
-- N+1 query problems or unbounded data fetching
-- Scalability concerns under load
+What gets slow or unbounded with the data sizes PRD.md expects, such as a query per row or a file read whole
 
 ### 5. MAINTAINABILITY
-- Code readability and organization
-- Appropriate test coverage
-- Proper separation of concerns
-- Dead code or unused imports
+What the next person to change this will trip over: duplicated logic, dead code, a name that says something else
 
 ## Output Format
 
@@ -74,9 +86,8 @@ For each review dimension, provide:
 
 Then provide:
 - **Overall verdict**: PASS or NEEDS WORK, on a line of its own written `**Overall verdict**: PASS`. NEEDS WORK whenever a blocking issue remains. `trace-check.py` reads the last such line in the review file and fails an RFC marked Reviewed whose last verdict is not PASS
-- **Overall Risk Level**: Low / Medium / High / Critical
 - **Summary**: 2-3 sentence overall assessment
-- **Blocking Issues**: an unmet acceptance criterion, a broken rule, a PRD goal the code breaks, an open High conflict as above, or a test that still passes when the behavior it covers is broken. Anything that fits this definition is blocking however small the fix is
-- **Improvement Suggestions**: non-blocking findings. Add each one to a `## Follow-ups` list in RFCS.md with this RFC's ID, so it is not lost when the review is filed: a finding that exists only in a review file is read by nobody. A follow-up marked **(blocking)** -- a bug filed against a Reviewed RFC -- is a blocking issue until the code fixes it
+- **Blocking Issues**: an unmet acceptance criterion, a broken rule, a PRD goal the code breaks, an open High conflict as above, a test that still passes when the behavior it covers is broken, or a defect a user of the product in PRD.md could hit -- a wrong result, a crash, lost data, an exploitable input -- whether or not a criterion names it. Anything that fits this definition is blocking however small the fix is
+- **Improvement Suggestions**: non-blocking findings. File at most three of them under `## Follow-ups` in RFCS.md with this RFC's ID, the ones you would fix yourself; the rest stay in the review. A list that only grows stops being read. A follow-up marked **(blocking)** -- a bug filed against a Reviewed RFC -- is a blocking issue until the code fixes it
 
-Save the complete review to `reviews/REVIEW-RFC-[ID].md`. If that file already exists, append this review as a new `## Round N -- <date>` section instead of overwriting it: the earlier rounds record what was found and fixed, and a re-review is judged against them. Then set the RFC's Status in RFCS.md to Reviewed, or to Changes requested if any blocking issue remains. If you set Reviewed and FEATURES.md has a Status column, set each of this RFC's features to Implemented there once every RFC that lists that feature is Reviewed; a built feature left as Planned gets planned again by the next `/generate-rfcs`. A review that exists only in chat leaves the next session looking at fixed code with no record of what was checked, what was found, or what was consciously accepted as non-blocking -- and `/workflow-status` looks for this file when reporting whether an RFC has actually been reviewed.
+Save the complete review to `reviews/REVIEW-RFC-[ID].md`. If that file already exists, append this review as a new `## Round N -- <date>` section instead of overwriting it: the earlier rounds record what was found and fixed, and a re-review is judged against them. Then set the RFC's Status in RFCS.md to Reviewed, or to Changes requested if any blocking issue remains. If you set Reviewed and FEATURES.md has a Status column, set each of this RFC's features to Implemented there once every RFC that lists that feature is Reviewed; a built feature left as Planned gets planned again by the next `/generate-rfcs`.
