@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nurettincoban/ai-prd-workflow@main   # o fija un commit
+      - uses: nurettincoban/ai-prd-workflow@v3.3.0   # o fija un commit
 ```
 
 Un pull request que cambia un requisito y olvida el resto falla. Uno que borra el archivo de bloqueo, o entradas de él, falla también. Un agente puede aceptar sin releer, y ningún script puede saberlo. Por eso el resumen del job enumera lo que el pull request aceptó, con la redacción antigua junto a la nueva, donde una persona lo ve:

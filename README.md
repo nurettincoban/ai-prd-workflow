@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nurettincoban/ai-prd-workflow@main   # or pin a commit
+      - uses: nurettincoban/ai-prd-workflow@v3.3.0   # or pin a commit
 ```
 
 A pull request that changes a requirement and forgets the rest fails. One that deletes the lock file, or entries in it, fails too. An agent can accept without rereading, and no script can tell. So the job summary lists what the pull request accepted, old wording beside new, where a person sees it:

@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nurettincoban/ai-prd-workflow@main   # ya da bir commit'e sabitleyin
+      - uses: nurettincoban/ai-prd-workflow@v3.3.0   # ya da bir commit'e sabitleyin
 ```
 
 Bir gereksinimi değiştirip gerisini unutan pull request başarısız olur. Lock dosyasını veya içindeki kayıtları silen de başarısız olur. Bir ajan yeniden okumadan kabul edebilir ve hiçbir betik bunu anlayamaz. Bu yüzden iş özeti (job summary), pull request'in neleri kabul ettiğini, eski metinle yenisi yan yana, bir insanın göreceği yerde listeler:

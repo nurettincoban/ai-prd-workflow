@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nurettincoban/ai-prd-workflow@main   # 或固定到某个提交
+      - uses: nurettincoban/ai-prd-workflow@v3.3.0   # 或固定到某个提交
 ```
 
 改了需求却忘了其余部分的 pull request 会失败。删除锁文件或其中条目的 pull request 同样会失败。代理可以不重新阅读就接受，这一点任何脚本都无法分辨。所以作业摘要会列出该 pull request 接受了哪些内容，新旧文字并排，放在人能看到的地方：

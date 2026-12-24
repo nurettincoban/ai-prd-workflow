@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nurettincoban/ai-prd-workflow@main   # 또는 커밋으로 고정
+      - uses: nurettincoban/ai-prd-workflow@v3.3.0   # 또는 커밋으로 고정
 ```
 
 요구사항을 바꾸고 나머지를 잊은 pull request는 실패합니다. lock 파일이나 그 안의 항목을 삭제한 pull request도 실패합니다. 에이전트는 다시 읽지 않고도 수락할 수 있으며, 어떤 스크립트도 이를 알아낼 수 없습니다. 그래서 job summary에는 해당 pull request가 수락한 내용이 이전 문구와 새 문구를 나란히 놓은 형태로, 사람이 볼 수 있는 곳에 나열됩니다:
