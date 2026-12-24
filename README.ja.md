@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nurettincoban/ai-prd-workflow@main   # またはコミットに固定
+      - uses: nurettincoban/ai-prd-workflow@v3.3.0   # またはコミットに固定
 ```
 
 要求を変更して残りを忘れた pull request は失敗します。ロックファイルやその中のエントリを削除した pull request も失敗します。エージェントは読み直さずに受け入れることができ、スクリプトにはそれを見分けられません。そのためジョブのサマリーには、その pull request が受け入れた内容が、古い文面と新しい文面を並べて、人の目に触れる形で一覧表示されます:
